@@ -377,6 +377,7 @@ export function DiscoverApp() {
     const id = ++requestId.current;
     searchAbort.current?.abort();
     moreAbort.current?.abort();
+    setLoadingMore(null);
     const controller = new AbortController();
     searchAbort.current = controller;
     setGeometry(nextGeometry);
@@ -557,6 +558,17 @@ export function DiscoverApp() {
   }
 
   function clearSearch() {
+    // A delayed catalog response must not restore a cleared area or its URL.
+    requestId.current++;
+    searchAbort.current?.abort();
+    moreAbort.current?.abort();
+    setLoadingMore(null);
+    if (cloudTimer.current != null) window.clearTimeout(cloudTimer.current);
+    cloudTimer.current = null;
+    cloudSearch.current = false;
+    geometryRef.current = null;
+    setSources([]);
+    setError(null);
     rememberSearchKind("area", null);
     setGeometry(null);
     setLocated(null);
