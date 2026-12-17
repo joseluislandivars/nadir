@@ -30,30 +30,6 @@ The chart illustrates the [cloud filter](lib/view-results.ts) using simulated ca
 
 Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar, and Airbus appear as **portal links**. Their listings do not represent scene matches. Favorites stay in your browser. A shared link reruns the search.
 
-## Run locally
-
-[Download Nadir for macOS or Windows](https://github.com/joseluislandivars/nadir/archive/refs/heads/main.zip) and extract the ZIP to a writable folder.
-
-- **macOS** — Open Terminal and run the command below if you extracted the ZIP in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
-- **Windows** — Double-click **Start.cmd** in the extracted folder.
-
-```sh
-cd "$HOME/Downloads/nadir-main" && bash start.sh
-```
-
-Keep the terminal open while you work. Press **Ctrl+C** to stop.
-
-The first launch needs internet access and can take several minutes. The launcher uses Node.js 24 if installed. Otherwise it downloads and verifies a copy in this folder. Reopen the same launcher to use the saved build.
-
-**Manual setup** requires [Node.js 24](https://nodejs.org/). With nvm, run `nvm use 24` before `npm ci` in each new terminal. If needed, run `nvm install 24` first.
-
-```sh
-npm ci
-npm run dev
-```
-
-Open [127.0.0.1:3460](http://127.0.0.1:3460). Catalog searches need internet access. Run `npm test` for tests and `npm run build` for a production build.
-
 [All four tools](https://joseluislandivars.github.io/nadir/) · Nadir, FieldYield, Parcel and Plot
 
 ## Credits
