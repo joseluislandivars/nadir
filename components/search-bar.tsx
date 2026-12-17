@@ -10,12 +10,10 @@ export function SearchBar({
   inputRef,
   onPlace,
   onCoordinate,
-  resetKey = 0,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   onPlace: (place: PlaceSuggestion) => void;
   onCoordinate: (lat: number, lng: number) => void;
-  resetKey?: number;
 }) {
   const t = useT();
   const fill = useFill();
@@ -32,28 +30,16 @@ export function SearchBar({
   const shownMessage = interpreted.type === "invalid-coordinates" ? interpreted.message : message;
 
   useEffect(() => {
-    if (!resetKey) return;
-    abortRef.current?.abort();
-    chosenQuery.current = "";
-    setQuery("");
-    setPlaces([]);
-    setMessage(null);
-    setOpen(false);
-    setBusy(false);
-    setActive(0);
-  }, [resetKey]);
-
-  useEffect(() => {
     if (chosenQuery.current === query) return;
     if (interpreted.type !== "text" || query.trim().length < 2) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
     const handle = window.setTimeout(async () => {
-      abortRef.current?.abort();
-      const controller = new AbortController();
-      abortRef.current = controller;
       setBusy(true);
       try {
         const response = await fetch(`/api/geocode?q=${encodeURIComponent(query.trim())}`, { signal: controller.signal });
         const body = (await response.json()) as { places?: PlaceSuggestion[]; error?: string };
+        if (controller.signal.aborted) return;
         if (!response.ok) {
           setPlaces([]);
           setMessage(body.error ?? "Place search is unavailable. Try coordinates.");
@@ -69,15 +55,19 @@ export function SearchBar({
         setMessage("Place search is unavailable. Try coordinates.");
         setOpen(true);
       } finally {
-        setBusy(false);
+        if (!controller.signal.aborted) setBusy(false);
       }
     }, 220);
-    return () => window.clearTimeout(handle);
+    return () => {
+      window.clearTimeout(handle);
+      controller.abort();
+    };
   }, [query, interpreted.type]);
 
   function choosePlace(place: PlaceSuggestion) {
     chosenQuery.current = place.label;
     abortRef.current?.abort();
+    setBusy(false);
     setQuery(place.label);
     setPlaces([]);
     setOpen(false);
@@ -117,13 +107,13 @@ export function SearchBar({
           onChange={(event) => {
             const next = event.target.value;
             chosenQuery.current = null;
+            setBusy(false);
             setQuery(next);
             const reading = interpretQuery(next);
             if (reading.type === "text" && next.trim().length < 2) {
               setPlaces([]);
               setMessage(null);
               setOpen(false);
-              setBusy(false);
               return;
             }
             if (reading.type !== "text") {

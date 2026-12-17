@@ -4,8 +4,9 @@ import { allow, clientKey, jsonError, proxyImage } from "@/lib/server/runtime";
 import { tileUpstream } from "@/lib/server/search";
 import { isCatalogId, isOamTileRoot, isSafeItemId, parseTileIndex } from "@/lib/urls";
 
+// Leave the preview or basemap visible when the provider has no tile.
 const EMPTY_TILE = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVQImWNgYGBgAAAABQABh6FO1AAAAABJRU5ErkJggg==",
   "base64",
 );
 
@@ -49,7 +50,7 @@ function emptyTile(): Response {
   return new Response(EMPTY_TILE, {
     headers: {
       "Content-Type": "image/png",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     },
   });

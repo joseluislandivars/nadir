@@ -1,7 +1,7 @@
 "use client";
 
 import * as maplibregl from "maplibre-gl";
-import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { useLocale } from "@/components/locale";
 import { translate, type Locale } from "@/lib/i18n";
 import { BASEMAPS } from "@/components/map/basemaps";
@@ -38,6 +38,7 @@ type Preview =
   | { type: "tiles"; pathTemplate: string; tileSize: 256 | 512; maxZoom: number; fallbackPath: string | null; bbox: BBox | null }
   | null;
 
+const pendingSync = new WeakSet<maplibregl.Map>();
 const empty: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 export const MapCanvas = forwardRef<MapHandle, {
@@ -133,6 +134,62 @@ export const MapCanvas = forwardRef<MapHandle, {
   onDrawRef.current = onDraw;
   onPreviewErrorRef.current = onPreviewError;
 
+  const syncOverlays = useCallback(function syncOverlays(map: maplibregl.Map | null) {
+    if (!map) return;
+    const shown = overlayRef.current.showAoi;
+    const language = localeRef.current;
+    placeAoiClose(map, shown ? overlayRef.current.aoi : null, closeRef, () => onHideAoiRef.current(), language);
+    placeMeasureLabel(map, overlayRef.current.measureAnchor, overlayRef.current.measureLabel, measureMarkerRef, () => onClearMeasureRef.current(), language);
+    placeLocationLabel(map, locationRef.current, locationLabelRef.current, markerRef, language);
+    if (!map.isStyleLoaded()) {
+      if (!pendingSync.has(map)) {
+        pendingSync.add(map);
+        map.once("idle", () => {
+          pendingSync.delete(map);
+          syncOverlays(map);
+        });
+      }
+      return;
+    }
+    ensureBase(map);
+    const overlay = overlayRef.current;
+    const shownFootprints = mapFootprints(overlay.footprints, overlay.showFootprints);
+    setGeoJSON(
+      map,
+      "footprints",
+      shownFootprints.length
+        ? {
+            type: "FeatureCollection",
+            features: shownFootprints.map((footprint) => ({
+              type: "Feature",
+              properties: {
+                color: catalogColor(footprint.sourceId),
+                selected: footprint.selected ? 1 : 0,
+              },
+              geometry: footprint.geometry,
+            })),
+          }
+        : empty,
+    );
+    setGeoJSON(map, "aoi", overlay.showAoi ? overlay.aoi : null);
+    setGeoJSON(map, "measure", overlay.measureData);
+    setGeoJSON(
+      map,
+      "location",
+      locationRef.current
+        ? {
+            type: "Feature",
+            properties: {},
+            geometry: { type: "Point", coordinates: locationRef.current },
+          }
+        : null,
+    );
+    const visibility = shownFootprints.length > 0 ? "visible" : "none";
+    map.setLayoutProperty("footprints-fill", "visibility", visibility);
+    map.setLayoutProperty("footprints-line", "visibility", visibility);
+    applyPreview(map, overlay.preview, overlay.opacity);
+  }, []);
+
   useImperativeHandle(ref, () => ({
     zoomIn: () => mapRef.current?.zoomIn(),
     zoomOut: () => mapRef.current?.zoomOut(),
@@ -212,19 +269,19 @@ export const MapCanvas = forwardRef<MapHandle, {
       mapRef.current = null;
       readyRef.current = false;
     };
-  }, []);
+  }, [syncOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !readyRef.current || appliedBasemap.current === basemap) return;
     appliedBasemap.current = basemap;
     applyBasemap(map, basemap, () => syncOverlays(map));
-  }, [basemap]);
+  }, [basemap, syncOverlays]);
 
   useEffect(() => {
     if (!readyRef.current) return;
     syncOverlays(mapRef.current);
-  }, [aoi, footprints, showFootprints, preview, opacity, showAoi, measureData, measureLabel, measureAnchor, locale]);
+  }, [aoi, footprints, showFootprints, preview, opacity, showAoi, measureData, measureLabel, measureAnchor, locale, syncOverlays]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -429,64 +486,6 @@ export const MapCanvas = forwardRef<MapHandle, {
       };
     }
   }, [measureActive, drawMode]);
-
-const pendingSync = new WeakMap<maplibregl.Map, boolean>();
-
-function syncOverlays(map: maplibregl.Map | null) {
-  if (!map) return;
-  const shown = overlayRef.current.showAoi;
-  const language = localeRef.current;
-  placeAoiClose(map, shown ? overlayRef.current.aoi : null, closeRef, () => onHideAoiRef.current(), language);
-  placeMeasureLabel(map, overlayRef.current.measureAnchor, overlayRef.current.measureLabel, measureMarkerRef, () => onClearMeasureRef.current(), language);
-  placeLocationLabel(map, locationRef.current, locationLabelRef.current, markerRef, language);
-  if (!map.isStyleLoaded()) {
-    if (!pendingSync.get(map)) {
-      pendingSync.set(map, true);
-      map.once("idle", () => {
-        pendingSync.set(map, false);
-        syncOverlays(map);
-      });
-    }
-    return;
-  }
-    ensureBase(map);
-    const overlay = overlayRef.current;
-    const shownFootprints = mapFootprints(overlay.footprints, overlay.showFootprints);
-    setGeoJSON(
-      map,
-      "footprints",
-      shownFootprints.length
-        ? {
-            type: "FeatureCollection",
-            features: shownFootprints.map((footprint) => ({
-              type: "Feature",
-              properties: {
-                color: catalogColor(footprint.sourceId),
-                selected: footprint.selected ? 1 : 0,
-              },
-              geometry: footprint.geometry,
-            })),
-          }
-        : empty,
-    );
-    setGeoJSON(map, "aoi", overlay.showAoi ? overlay.aoi : null);
-    setGeoJSON(map, "measure", overlay.measureData);
-    setGeoJSON(
-      map,
-      "location",
-      locationRef.current
-        ? {
-            type: "Feature",
-            properties: {},
-            geometry: { type: "Point", coordinates: locationRef.current },
-          }
-        : null,
-    );
-    const visibility = shownFootprints.length > 0 ? "visible" : "none";
-    map.setLayoutProperty("footprints-fill", "visibility", visibility);
-    map.setLayoutProperty("footprints-line", "visibility", visibility);
-    applyPreview(map, overlay.preview, overlay.opacity);
-  }
 
   return (
     <div className="map-root" data-sheet={sheetOpen ? "open" : "closed"} data-pill={pillOpen ? "open" : "closed"} data-card={cardOpen ? "open" : "closed"} style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}>

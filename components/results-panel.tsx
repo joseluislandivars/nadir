@@ -116,7 +116,6 @@ export function ResultsPanel({
 }) {
   const t = useT();
   const fill = useFill();
-  const locale = useLocale();
   const handoffs = buildCommercialCards({ center, zoom, geometry, from: dates.from, to: dates.to });
   const selectedCandidate =
     results.find((result) => result.id === selectedId) ??
@@ -137,21 +136,25 @@ export function ResultsPanel({
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [downloading, setDownloading] = useState(false);
   const [downloadNote, setDownloadNote] = useState<string | null>(null);
-  const [draftDates, setDraftDates] = useState(dates);
+  // A pending edit belongs only to the date range where it began.
+  const [draft, setDraft] = useState<{ base: typeof dates; value: typeof dates } | null>(null);
+  const draftDates = draft?.base === dates ? draft.value : dates;
   const dateTimer = useRef<number | null>(null);
-  useEffect(() => {
-    setDraftDates(dates);
-  }, [dates.from, dates.to]);
-  useEffect(() => {
-    return () => {
-      if (dateTimer.current != null) window.clearTimeout(dateTimer.current);
-    };
-  }, []);
-  function editDates(next: { from: string; to: string }) {
-    setDraftDates(next);
+  function cancelPendingDates() {
     if (dateTimer.current != null) window.clearTimeout(dateTimer.current);
+    dateTimer.current = null;
+  }
+  useEffect(() => cancelPendingDates, [dates]);
+  function editDates(next: typeof dates) {
+    cancelPendingDates();
+    setDraft({ base: dates, value: next });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next.from) || !/^\d{4}-\d{2}-\d{2}$/.test(next.to)) return;
     dateTimer.current = window.setTimeout(() => onDates(next), 450);
+  }
+  function applyPreset(next: typeof dates) {
+    cancelPendingDates();
+    setDraft(null);
+    onDates(next);
   }
   const showHandoffs = sourceFocus == null || !CATALOG_BY_ID[sourceFocus]?.searchable;
   const accountCards = showHandoffs && access !== "paid" ? handoffs.filter((result) => result.priceKind === "free") : [];
@@ -215,7 +218,7 @@ export function ResultsPanel({
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               {DATE_PRESETS.map((preset) => (
-                <Preset key={preset.label} label={t(preset.label)} pressed={activeDatePreset(dates) === preset.label} onClick={() => onDates(presetRange(preset))} />
+                <Preset key={preset.label} label={t(preset.label)} pressed={activeDatePreset(dates) === preset.label} onClick={() => applyPreset(presetRange(preset))} />
               ))}
             </div>
             <div className="mt-1.5 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5">

@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { geojson, geometryFile, kml, measurementFeature, shapefileParts } from "@/lib/geometry-export";
 import { measureAfterContextMenu, measureFeatures } from "@/lib/measure";

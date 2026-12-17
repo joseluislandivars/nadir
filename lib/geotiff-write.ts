@@ -56,7 +56,7 @@ export function writeGeoTiff(options: GeoTiffOptions): ArrayBuffer {
   ensureGdalTags();
   const levels = [levelFrom(options)];
   if (options.overviews !== false) {
-    let current = levels[0]!;
+    const current = levels[0]!;
     if (current.width >= 2 && current.height >= 2) {
       const reduced = decimate(current.samples, current.width, current.height, options.channels, options.nodata);
       levels.push({

@@ -132,7 +132,6 @@ export function DiscoverApp() {
   const [ndvi, setNdvi] = useState(false);
   const [loadingMore, setLoadingMore] = useState<string | null>(null);
   const [searchKind, setSearchKind] = useState<SearchMatch>(startup.share?.match ?? "area");
-  const [aoiHeld, setAoiHeld] = useState(() => startup.share?.point != null || startup.share?.match === "polygon");
   const searchKindRef = useRef<SearchMatch>(startup.share?.match ?? "area");
   const focusPoint = useRef<[number, number] | null>(startup.share?.point ?? null);
   const [sourceFocus, setSourceFocus] = useState<string | null>(null);
@@ -178,6 +177,7 @@ export function DiscoverApp() {
   measureLive.current = { open: measureOpen, mode: measureMode, points: measurePoints, finished: measureFinished };
 
   useEffect(() => {
+    if (!WEATHER_DOWNLOADS) return;
     let cancel = false;
     void fetch("/api/weather?available=1")
       .then((response) => (response.ok ? response.json() : null))
@@ -334,7 +334,6 @@ export function DiscoverApp() {
     const camera = { lng: share.lng, lat: share.lat, zoom: share.zoom };
     if (share.point && share.geometry) {
       const [lng, lat] = share.point;
-      setAoiHeld(true);
       rememberSearchKind(share.match === "polygon" ? "polygon" : "point", share.point);
       const label = formatPointLabel(lat, lng);
       setPlaceLabel(label);
@@ -348,7 +347,6 @@ export function DiscoverApp() {
       const lng = share.point?.[0] ?? share.lng;
       const lat = share.point?.[1] ?? share.lat;
       const geometry = pointSearchGeometry(lng, lat);
-      setAoiHeld(true);
       rememberSearchKind("point", [lng, lat]);
       const label = formatPointLabel(lat, lng);
       setPlaceLabel(label);
@@ -358,7 +356,6 @@ export function DiscoverApp() {
       void runSearch(geometry, share.item, false, camera);
       return;
     }
-    setAoiHeld(share.match === "polygon");
     rememberSearchKind(share.match === "polygon" ? "polygon" : "area", null);
     setGeometry(share.geometry);
     mapRef.current.fly(camera.lng, camera.lat, camera.zoom);
@@ -491,7 +488,6 @@ export function DiscoverApp() {
   }
 
   function choosePlace(place: PlaceSuggestion) {
-    setAoiHeld(false);
     if (place.bbox) {
       try {
         const geometry = bboxPolygon(place.bbox);
@@ -518,7 +514,6 @@ export function DiscoverApp() {
   function searchPoint(lat: number, lng: number) {
     const geometry = pointSearchGeometry(lng, lat);
     const label = formatPointLabel(lat, lng);
-    setAoiHeld(true);
     rememberSearchKind("point", [lng, lat]);
     setPlaceLabel(label);
     setNotice(null);
@@ -536,12 +531,10 @@ export function DiscoverApp() {
   async function chooseFile(file: File) {
     try {
       const parsed = await parseAreaFile(file);
-      setAoiHeld(true);
       applyArea(parsed.geometry, parsed.name ?? file.name, parsed.warning, "polygon");
     } catch (caught) {
       const message = caught instanceof AreaError ? caught.message : "The file could not be read.";
       if (caught instanceof AreaError && uploadRejectionClearsOutline(message)) {
-        setAoiHeld(false);
         setGeometry(null);
         setLocated(null);
         mapRef.current?.hideLocation();
@@ -564,7 +557,6 @@ export function DiscoverApp() {
   }
 
   function clearSearch() {
-    setAoiHeld(false);
     rememberSearchKind("area", null);
     setGeometry(null);
     setLocated(null);
@@ -764,7 +756,6 @@ export function DiscoverApp() {
         toast(t("Zoom in. Searches are limited to about 200 by 200 km."));
         return;
       }
-      setAoiHeld(true);
       applyArea(geometry, "Map view", null);
     } catch (caught) {
       toast.error(caught instanceof Error ? t(caught.message) : t("This view cannot be searched."));
@@ -885,7 +876,6 @@ export function DiscoverApp() {
     if (favorite.kind === "imagery" && favorite.result) {
       const result = favorite.result;
       if (favorite.geometry) {
-        setAoiHeld(true);
         setPlaceLabel(favorite.areaName ?? null);
         rememberSearchKind("polygon", null);
         mapRef.current?.fit(geometryBBox(favorite.geometry));
@@ -900,7 +890,6 @@ export function DiscoverApp() {
       return;
     }
     if (favorite.geometry) {
-      setAoiHeld(favorite.kind !== "place");
       const title = favorite.title === "Saved area" || favorite.title.toLowerCase() === "area" ? null : favorite.title;
       setPlaceLabel(title);
       rememberSearchKind(favorite.kind === "place" ? "area" : "polygon", null);
@@ -1088,7 +1077,6 @@ export function DiscoverApp() {
           cardOpen={Boolean(selected && !panelOpen)}
           onDraw={(next) => {
             try {
-              setAoiHeld(true);
               applyArea(next, "Drawn area", null, "polygon");
             } catch (caught) {
               toast.error(caught instanceof Error ? t(caught.message) : t("That rectangle cannot be searched."));
@@ -1115,7 +1103,7 @@ export function DiscoverApp() {
         />
         <div className="map-chrome short-screen">
           <div className="pointer-events-auto w-full">
-            <SearchBar inputRef={searchRef} resetKey={searchReset} onPlace={choosePlace} onCoordinate={chooseCoordinate} />
+            <SearchBar key={searchReset} inputRef={searchRef} onPlace={choosePlace} onCoordinate={chooseCoordinate} />
           </div>
           <Toolbar
             basemap={basemap}
@@ -1206,7 +1194,6 @@ export function DiscoverApp() {
                     type="button"
                     className="inline-flex h-11 items-center rounded-full bg-blue px-4 text-sm font-medium text-white"
                     onClick={() => {
-                      setAoiHeld(false);
                       applyArea(boxAround(tryCity.lng, tryCity.lat, 8), tryCity.name, null);
                     }}
                   >

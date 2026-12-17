@@ -2,11 +2,24 @@
 
 [Open Nadir](https://nadir.apps.grok.bot) to find satellite and aerial imagery for a place or field. Search by name or latitude and longitude, draw a rectangle, or drop a GeoJSON, KML, KMZ, or zipped shapefile onto the map.
 
-## Example output
+## Try two searches
+
+| [Irrigated fields in Nebraska](https://nadir.apps.grok.bot/?lat=40.64000&lng=-99.59000&z=12.00&bbox=-99.69000%2C40.60500%2C-99.60000%2C40.67500&from=2024-07-01&to=2024-07-31&cloud=25) | [Mississippi River near Greenville](https://nadir.apps.grok.bot/?lat=33.34500&lng=-91.07000&z=12.10&bbox=-91.15000%2C33.31000%2C-91.08000%2C33.38000&from=2024-08-01&to=2024-08-10&cloud=10) |
+| --- | --- |
+| [![Nadir search over irrigated fields in Nebraska showing July 2024 results by source.](docs/images/nebraska-search.png)](https://nadir.apps.grok.bot/?lat=40.64000&lng=-99.59000&z=12.00&bbox=-99.69000%2C40.60500%2C-99.60000%2C40.67500&from=2024-07-01&to=2024-07-31&cloud=25) | [![Nadir displaying the Mississippi River basemap and details for an August 7 Sentinel-2 scene.](docs/images/mississippi-details.png)](https://nadir.apps.grok.bot/?lat=33.34500&lng=-91.07000&z=12.10&bbox=-91.15000%2C33.31000%2C-91.08000%2C33.38000&from=2024-08-01&to=2024-08-10&cloud=10) |
+| Compare Landsat, HLS, and Sentinel-2 for July 2024. Lower the cloud limit and watch the counts change. | Open the information icon beside the August 7, 2024 Sentinel-2 scene. Check its 10 m resolution, bands, and download options. |
+
+Each image opens the search in Nadir. The maps show Esri World Imagery for context. The scene thumbnail contains Copernicus Sentinel data (2024).
+
+<details>
+<summary>How the cloud limit changes results</summary>
+
 
 ![Four simulated Sentinel-2 scenes. With a 25% cloud limit, June 8 at 12% and June 13 at 25% pass.](docs/images/cloud-filter.png)
 
 The chart illustrates the [cloud filter](lib/view-results.ts) using simulated catalog records. With a 25% limit, June 8 and June 13 remain visible. A scene can be mostly clear while clouds obscure your field. Check the preview before downloading.
+
+</details>
 
 ## How Nadir finds imagery
 
@@ -19,12 +32,14 @@ Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar
 
 ## Run locally
 
+Install [Node.js 24](https://nodejs.org/), [download Nadir](https://github.com/joseluislandivars/nadir/archive/refs/heads/main.zip), and unzip the project. Open a terminal in the project folder.
+
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [127.0.0.1:3457](http://127.0.0.1:3457). Catalog searches need internet access. Run `npm test` for tests and `npm run build` for a production build.
+Open [127.0.0.1:3460](http://127.0.0.1:3460). Catalog searches need internet access. Run `npm test` for tests and `npm run build` for a production build.
 
 ## Credits
 
