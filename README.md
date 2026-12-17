@@ -30,14 +30,14 @@ The chart illustrates the [cloud filter](lib/view-results.ts) using simulated ca
 
 Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar, and Airbus appear as **portal links**. Their listings do not represent scene matches. Favorites stay in your browser. A shared link reruns the search.
 
-[All four tools](https://joseluislandivars.github.io/nadir/) · Nadir, FieldYield, Parcel and Plot
+[Explore all field tools](https://joseluislandivars.github.io/field-tools/)
 
 ## Credits
 
-Developed by **Jose Luis Landivar Scott**. Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
+Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
 
 [MIT license](LICENSE) for the software. Imagery retains each provider’s terms, including CC BY-NC 4.0 for Maxar Open Data. Basemaps come from Esri, EOX Sentinel-2 cloudless, and OpenFreeMap.
 
 ## How to cite
 
-Landivar Scott, Jose Luis. Nadir. 2026.
+Jose L. Landivar Scott. Nadir. 2026.

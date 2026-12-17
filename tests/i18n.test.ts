@@ -81,8 +81,8 @@ describe("language", () => {
     expect(translate("pt", "Oldest")).toBe("Mais antiga");
     expect(translate("pt", "Finest resolution")).toBe("Maior resolução");
     expect(translate("pt", "Least cloudy")).toBe("Menos nuvens");
-    expect(translate("pt", "Developed by Jose Luis Landivar Scott")).toBe("Desenvolvido por Jose Luis Landivar Scott");
-    expect(translate("pt", "How to cite: Landivar Scott, Jose Luis. Nadir. 2026.")).toBe("Como citar: Landivar Scott, Jose Luis. Nadir. 2026.");
+    expect(translate("pt", "Developed by Jose L. Landivar Scott")).toBe("Desenvolvido por Jose L. Landivar Scott");
+    expect(translate("pt", "How to cite: Jose L. Landivar Scott. Nadir. 2026.")).toBe("Como citar: Jose L. Landivar Scott. Nadir. 2026.");
     expect(translate("es", "Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.")).toBe(
       "Nadir es un proyecto personal y no está afiliado ni respaldado por Texas A&M AgriLife Research.",
     );

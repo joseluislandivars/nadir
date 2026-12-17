@@ -51,12 +51,12 @@ export function SourcesDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           </ul>
         </div>
         <div className="mt-4 border-t border-black/10 pt-4">
-          <p className="text-sm"><strong>{t("Developed by Jose Luis Landivar Scott")}.</strong></p>
+          <p className="text-sm"><strong>{t("Developed by Jose L. Landivar Scott")}.</strong></p>
           <p className="mt-2 text-xs leading-5 text-muted">
             {t("Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.")}
           </p>
           <p className="mt-2 text-xs leading-5 text-muted">
-            {t("How to cite: Landivar Scott, Jose Luis. Nadir. 2026.")}
+            {t("How to cite: Jose L. Landivar Scott. Nadir. 2026.")}
           </p>
           <p className="mt-2 text-xs leading-5 text-muted">{t("Released under the MIT License.")}</p>
         </div>
