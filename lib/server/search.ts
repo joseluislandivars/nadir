@@ -1,10 +1,9 @@
 import "server-only";
 
-import maxarIndex from "@/data/maxar-events.json";
+import { maxarItem, searchMaxar } from "@/lib/server/maxar";
 import { LIMITATIONS, SEARCHABLE_IDS } from "@/lib/catalog";
 import { cloudSourcesOnly, passesCloud } from "@/lib/analysis";
 import { AreaError, areaKm2, geometriesIntersect, geometryBBox, geometryContainsPoint } from "@/lib/geo";
-import { eventToResult, eventsOverlapping, type MaxarEvent } from "@/lib/maxar";
 import { oamOriginalHref, oamRecordFromPayload, oamToResult, type OamRecord } from "@/lib/oam";
 import { planetaryCollection, stacItemToResult, type StacAsset, type StacFeature, type StacSourceProfile } from "@/lib/stac";
 import { PAGE_SIZE, cursorFromPage, isCountNote, sortDirection, sourceCountNote, type PageCursor } from "@/lib/search-page";
@@ -15,7 +14,6 @@ import { matchAsset } from "@/lib/hls";
 import { HLS_UPSCALE_ASSETS, LANDSAT_UPSCALE_ASSETS, SEN2_UPSCALE_ASSETS } from "@/lib/upscale";
 import { isSafeItemId, resolvePublicHref } from "@/lib/urls";
 import { cachedItem, fetchJson, rememberItem, signPlanetaryComputer, signPlanetaryComputerMany, withUpstream } from "@/lib/server/runtime";
-import { readCached, writeCached, type Timed } from "@/lib/bounded-cache";
 import { inRangeTotal, sceneInDateRange } from "@/lib/dates";
 import { orderedResults } from "@/lib/view-results";
 
@@ -228,10 +226,7 @@ export async function searchImagery(request: SearchRequest, signal?: AbortSignal
 }
 
 export async function getImageryItem(source: string, item: string, signal?: AbortSignal): Promise<ImageryResult | null> {
-  if (source === "maxar-open") {
-    const event = maxarEvents().find((entry) => entry.id === item);
-    return event ? eventToResult(event) : null;
-  }
+  if (source === "maxar-open") return maxarItem(item, signal);
   const profile = PROFILES[source];
   if (!profile || !isSafeItemId(item)) return null;
   const feature = await loadStacItem(source, item, signal);
@@ -241,7 +236,6 @@ export async function getImageryItem(source: string, item: string, signal?: Abor
 export async function previewUpstream(source: string, item: string, signal?: AbortSignal): Promise<string> {
   if (!isSafeItemId(item)) throw new AreaError("That scene id is not valid.");
   if (source === "sentinel-1") return sentinel1Preview(item, signal);
-  if (source === "maxar-open") return maxarPreview(item, signal);
   if (source === "landsat") return landsatPreview(item);
   if (source === "naip") return naipPreview(item);
   if (source === "hls") return hlsPreview(item);
@@ -281,11 +275,6 @@ export async function tileUpstream(
   if (source === "copernicus-dem" && item && isSafeItemId(item)) return demTileUrl(item, z, x, y);
   if (source === "sentinel-1" && item && isSafeItemId(item)) {
     return sentinel1FalseColorUrl(item, z, x, y, await rtcStretch(item, bbox ?? null, signal));
-  }
-  if (source === "maxar-open" && item && isSafeItemId(item)) {
-    const href = await maxarVisualHref(item, signal);
-    if (!href) throw new AreaError("This scene has no browse image.");
-    return sentinelCogTileUrl(href, z, x, y);
   }
   if (source === "sentinel-2" && item && isSafeItemId(item)) {
     const feature = await loadStacItem(source, item, signal);
@@ -350,7 +339,7 @@ async function searchSource(
   signal?: AbortSignal,
 ): Promise<{ results: ImageryResult[]; status: SourceStatus }> {
   if (id === "aerial") return searchOam(request, signal);
-  if (id === "maxar-open") return searchMaxar(request);
+  if (id === "maxar-open") return searchMaxar(request, signal);
   const profile = PROFILES[id];
   const endpoint = ENDPOINTS[id];
   if (!profile || !endpoint) throw new Error("Unknown catalog.");
@@ -524,30 +513,6 @@ async function searchOam(
   };
 }
 
-function searchMaxar(request: SearchRequest): { results: ImageryResult[]; status: SourceStatus } {
-  const matches = eventsOverlapping(maxarEvents(), request.geometry, request.from, request.to).slice(0, 8);
-  return {
-    results: matches.map(eventToResult),
-    status: {
-      id: "maxar-open",
-      status: "ok",
-      matched: matches.length,
-      returned: matches.length,
-      more: false,
-      token: null,
-      nextPage: null,
-      message:
-        matches.length === 0
-          ? `No open-data events in these dates. The bundled event list was generated ${maxarGeneratedAt()}.`
-          : `Event list generated ${maxarGeneratedAt()}. These are disaster activations, not single scenes.`,
-    },
-  };
-}
-
-function maxarEvents(): MaxarEvent[] {
-  return maxarIndex.events as MaxarEvent[];
-}
-
 function footprintMatches(result: ImageryResult, request: SearchRequest): boolean {
   if (request.match === "point" && request.point) {
     return result.footprint != null && geometryContainsPoint(result.footprint, request.point[0], request.point[1]);
@@ -569,59 +534,12 @@ function filteredMessage(message: string | null, returned: number, request: Sear
   return null;
 }
 
-const MAXAR_TTL = 600_000;
-const MAXAR_LIMIT = 64;
-const maxarVisualCache = new Map<string, Timed<string | null>>();
-
 async function sentinel1Preview(item: string, signal?: AbortSignal): Promise<string> {
   if (!isSafeItemId(item)) throw new AreaError("That scene id is not valid.");
   const feature = await loadStacItem("sentinel-1", item, signal);
   const box = feature?.bbox;
   const bbox = Array.isArray(box) && box.length >= 4 ? ([box[0], box[1], box[2], box[3]] as BBox) : null;
   return sentinel1PreviewUrl(item, await rtcStretch(item, bbox, signal));
-}
-
-async function maxarPreview(item: string, signal?: AbortSignal): Promise<string> {
-  if (!isSafeItemId(item)) throw new AreaError("That scene id is not valid.");
-  const href = await maxarVisualHref(item, signal);
-  if (!href) throw new AreaError("This scene has no browse image.");
-  const params = new URLSearchParams({ url: href, max_size: "512" });
-  return `https://titiler.xyz/cog/preview.png?${params.toString()}`;
-}
-
-async function maxarVisualHref(eventId: string, signal?: AbortSignal): Promise<string | null> {
-  const cached = readCached(maxarVisualCache, eventId, Date.now(), MAXAR_TTL);
-  if (cached !== undefined) return cached;
-  const event = maxarEvents().find((entry) => entry.id === eventId);
-  const save = (href: string | null) => {
-    writeCached(maxarVisualCache, eventId, href, Date.now(), MAXAR_LIMIT);
-    return href;
-  };
-  if (!event) return save(null);
-  try {
-    const collection = await fetchJson<{ links?: { rel?: string; href?: string }[] }>(event.collectionUrl, { signal });
-    const child = collection.links?.find((link) => link.rel === "child" && link.href);
-    if (!child?.href) return save(null);
-    const childUrl = new URL(child.href, event.collectionUrl).href;
-    const acquisition = await fetchJson<{ links?: { rel?: string; href?: string }[] }>(childUrl, { signal });
-    const itemLink = acquisition.links?.find((link) => link.rel === "item" && link.href);
-    if (!itemLink?.href) return save(null);
-    const itemUrl = new URL(itemLink.href, childUrl).href;
-    const item = await fetchJson<{ assets?: Record<string, { href?: string }> }>(itemUrl, { signal });
-    const visual = item.assets?.visual?.href;
-    if (!visual) return save(null);
-    const href = new URL(visual, itemUrl).href;
-    if (!href.startsWith("https://maxar-opendata.s3.amazonaws.com/")) return save(null);
-    return save(href);
-  } catch {
-    return save(null);
-  }
-}
-
-function maxarGeneratedAt(): string {
-  const date = new Date(maxarIndex.generatedAt);
-  if (Number.isNaN(date.getTime())) return "recently";
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(date);
 }
 
 function landsatPreview(item: string): string {

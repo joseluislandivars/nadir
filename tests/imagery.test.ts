@@ -734,7 +734,7 @@ describe("open aerial, maxar, and geocoding", () => {
     const result = eventToResult(event);
     expect(result.resolutionMeters).toBeNull();
     expect(result.resolutionLabel).toBe("About 0.30–0.50 m");
-    expect(result.preview.type).toBe("tiles");
+    expect(result.preview.type).toBe("none");
     expect(result.extras.find((row) => row.label === "Event start")?.value).toBe("Dec 10, 2025, 12:00 AM UTC");
     expect(result.needsOwnAccount).toBe(false);
     expect(result.priceKind).toBe("free");

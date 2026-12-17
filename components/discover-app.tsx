@@ -1225,9 +1225,16 @@ export function DiscoverApp() {
                 </div>
               ) : null}
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[11px] font-medium leading-none">
-                <button type="button" className="inline-flex h-7 items-center bg-transparent p-0 text-[11px] font-medium leading-none text-blue" onClick={() => setPreviewHidden((value) => !value)}>
-                  {previewHidden ? t("Show") : t("Hide")}
-                </button>
+                {selected.preview.type === "none" || previewFailed ? (
+                  <span className="py-2 text-muted">{t("Preview unavailable")}</span>
+                ) : (
+                  <button type="button" className="inline-flex h-7 items-center bg-transparent p-0 text-[11px] font-medium leading-none text-blue" onClick={() => setPreviewHidden((value) => !value)}>
+                    {previewHidden ? t("Show") : t("Hide")}
+                  </button>
+                )}
+                {selected.sourceId === "maxar-open" && selected.externalUrl ? (
+                  <a className="py-2 text-blue" href={selected.externalUrl} target="_blank" rel="noreferrer">{t("Open event catalog")}</a>
+                ) : null}
                 {NDVI_ENABLED && selected && supportsNdvi(selected.sourceId) ? (
                   <button type="button" aria-pressed={ndvi} className="inline-flex h-7 items-center bg-transparent p-0 text-[11px] font-medium leading-none text-blue" onClick={() => setNdvi((value) => !value)}>
                     {t("NDVI")}

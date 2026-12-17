@@ -260,6 +260,13 @@ export const MapCanvas = forwardRef<MapHandle, {
         applyBasemap(map, basemapRef.current, () => syncOverlays(map));
       }, 600 * styleRetries);
     });
+    // Set compact mode before style data arrives so MapLibre leaves the details closed.
+    const credits = map.getContainer().querySelector<HTMLDetailsElement>(".maplibregl-ctrl-attrib");
+    if (credits) {
+      credits.classList.add("maplibregl-compact");
+      credits.classList.remove("maplibregl-compact-show");
+      credits.open = false;
+    }
     mapRef.current = map;
     const observer = new ResizeObserver(() => map.resize());
     observer.observe(containerRef.current);
@@ -270,6 +277,13 @@ export const MapCanvas = forwardRef<MapHandle, {
       readyRef.current = false;
     };
   }, [syncOverlays]);
+
+  const creditsLabel = translate(locale, "Map credits");
+  useEffect(() => {
+    const button = mapRef.current?.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
+    button?.setAttribute("aria-label", creditsLabel);
+    button?.setAttribute("title", creditsLabel);
+  }, [creditsLabel]);
 
   useEffect(() => {
     const map = mapRef.current;

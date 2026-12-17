@@ -1,5 +1,5 @@
-import { bboxPolygon, geometriesIntersect } from "@/lib/geo";
-import { formatAcquired } from "@/lib/format";
+import { bboxPolygon, geometriesIntersect, geometryBBox } from "@/lib/geo";
+import { formatAcquired, formatResolutionMeters } from "@/lib/format";
 import type { AreaGeometry, BBox, ImageryResult } from "@/lib/types";
 
 export type MaxarEvent = {
@@ -50,13 +50,7 @@ export function eventToResult(event: MaxarEvent): ImageryResult {
     footprint: bboxPolygon(event.bbox),
     bbox: event.bbox,
     cardImage: null,
-    preview: {
-      type: "tiles",
-      pathTemplate: `/api/imagery/tiles?source=maxar-open&item=${encodeURIComponent(event.id)}&z={z}&x={x}&y={y}`,
-      tileSize: 256,
-      maxZoom: 18,
-      fallbackPath: `/api/imagery/preview?source=maxar-open&item=${encodeURIComponent(event.id)}`,
-    },
+    preview: { type: "none", reason: "No preview is available for the event as a whole." },
     previewNote: "No preview is available for the event as a whole.",
     fullResolutionNote:
       "This entry is an event made of many scenes. Full-resolution files are linked from the event catalog, under the non-commercial license.",
@@ -121,4 +115,53 @@ function datesOverlap(event: MaxarEvent, from: string, to: string): boolean {
   const end = (event.end ?? event.start ?? "").slice(0, 10);
   if (!start || !end) return true;
   return start <= to && end >= from;
+}
+
+export type MaxarCollection = {
+  links: { rel: string; href: string }[];
+  extent: { spatial: { bbox: BBox[] }; temporal: { interval: string[][] } };
+};
+
+// Maxar ARD uses bbox[0] for the collection, followed by one box per link.
+// Use these only to shortlist candidates. The item geometry is authoritative.
+export function nearLinks(collection: MaxarCollection, rel: "child" | "item", area: AreaGeometry) {
+  const links = collection.links.filter(link => link.rel === rel);
+  const boxes = collection.extent.spatial.bbox.slice(1);
+  const [w, s, e, n] = geometryBBox(area);
+  return links.flatMap((link, index) => {
+    const box = links.length === boxes.length ? boxes[index] : null;
+    if (box && !geometriesIntersect(bboxPolygon(box), area)) return [];
+    const distance = box ? Math.hypot(box[0] + box[2] - w - e, box[1] + box[3] - s - n) : 0;
+    return [{ href: link.href, index, distance }];
+  }).sort((a, b) => a.distance - b.distance);
+}
+
+export function eventHref(event: MaxarEvent, base: string, relative: string): string {
+  const url = new URL(relative, base);
+  const prefix = "https://maxar-opendata.s3.amazonaws.com/events/" + event.id + "/";
+  if (!url.href.startsWith(prefix) || url.search || url.hash) throw new Error("Invalid Maxar asset");
+  return url.href;
+}
+
+export function maxarScene(event: MaxarEvent, id: string, footprint: AreaGeometry, acquired: string, gsd: number | undefined, href: string): ImageryResult {
+  const result = eventToResult(event);
+  const path = "/api/imagery/preview?source=maxar-open&item=" + encodeURIComponent(id);
+  return {
+    ...result,
+    id: "maxar-open:" + id,
+    itemId: id,
+    acquiredAt: acquired,
+    acquiredLabel: formatAcquired(acquired, true),
+    resolutionMeters: gsd ?? null,
+    resolutionLabel: formatResolutionMeters(gsd),
+    resolutionNote: null,
+    footprint,
+    bbox: geometryBBox(footprint),
+    preview: { type: "image", path, placement: "bbox" },
+    previewNote: "Reduced-resolution preview of one Maxar image.",
+    fullResolutionNote: "Open the event catalog for additional images.",
+    assets: [{ id: "visual", title: "RGB GeoTIFF", role: "full", mediaType: "image/tiff", sizeBytes: null, href, downloadPath: null, hostLabel: "Maxar" }],
+    extras: [{ label: "Event", value: event.title }],
+    warnings: result.warnings.slice(0, 1),
+  };
 }

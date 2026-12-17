@@ -157,14 +157,13 @@ summary:focus-visible,
   overflow: visible;
 }
 
-.map-root[data-pill="open"] .maplibregl-ctrl-bottom-right,
-.map-root[data-card="open"] .maplibregl-ctrl-bottom-right {
+.map-root:is([data-pill="open"], [data-card="open"]) :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
   bottom: calc(var(--sheet-gap) + 52px);
 }
 
 .map-root[data-sheet="open"] .maplibregl-ctrl-bottom-left,
 .map-root[data-sheet="open"] .maplibregl-ctrl-bottom-right {
-  display: none;
+  bottom: calc(var(--sheet-gap) + var(--sheet-h) + 8px);
 }
 
 @media (max-height: 520px) {
@@ -271,7 +270,7 @@ summary:focus-visible,
   }
 
   .scene-card.scene-card-panel {
-    right: calc(472px + 2rem);
+    right: calc(472px + 3rem);
   }
 
   .scene-pill {
@@ -353,3 +352,5 @@ summary:focus-visible,
   font: 11px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   white-space: nowrap;
 }
+
+.map-root .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { height: 28px; display: flex; align-items: center; }

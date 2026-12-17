@@ -24,7 +24,7 @@ The chart illustrates the [cloud filter](lib/view-results.ts) using simulated ca
 ## How Nadir finds imagery
 
 1. **Define the search.** Choose dates and a location or select **Search this area**. An area can cover up to 40,000 km² with up to 2,000 coordinates.
-2. **Query the [catalogs](lib/catalog.ts).** Nadir searches Earth Search for Sentinel-2 and Microsoft Planetary Computer for Landsat, Sentinel-1 RTC radar, HLS, NAIP, and Copernicus DEM. It also checks OpenAerialMap and a [snapshot of Maxar Open Data events](data/maxar-events.json).
+2. **Query the [catalogs](lib/catalog.ts).** Nadir searches Earth Search for Sentinel-2 and Microsoft Planetary Computer for Landsat, Sentinel-1 RTC radar, HLS, NAIP, and Copernicus DEM. It also checks OpenAerialMap and [Maxar Open Data events](data/maxar-events.json). For Maxar, Nadir checks individual image footprints and dates within up to three events. It previews one overlapping image per nearby acquisition, up to eight per event. Open the event catalog for the full collection.
 3. **Compare scenes.** Filter by source and access, then sort by date, resolution, or cloud cover. The cloud limit starts at 40% and applies to Sentinel-2, Landsat, and HLS. Sentinel-2 uses the scene percentage. For Landsat and HLS, an available [clear-pixel estimate](lib/server/aoi-sample.ts) can refine the reading over a drawn area.
 4. **Inspect and export.** Select a scene to preview it. Depending on the source, download the area, the full file, or open the provider’s page. The optional [4× upscale](lib/upscale.ts) uses SEN2SR for Sentinel-2 and Satlas for Landsat and HLS. Finer pixels are model estimates.
 
@@ -32,7 +32,20 @@ Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar
 
 ## Run locally
 
-Install [Node.js 24](https://nodejs.org/), [download Nadir](https://github.com/joseluislandivars/nadir/archive/refs/heads/main.zip), and unzip the project. Open a terminal in the project folder.
+[Download Nadir for macOS or Windows](https://github.com/joseluislandivars/nadir/archive/refs/heads/main.zip) and extract the ZIP to a writable folder.
+
+- **macOS** — Open Terminal and run the command below if you extracted the ZIP in Downloads. If you moved the folder, open Terminal there and run `bash start.sh`.
+- **Windows** — Double-click **Start.cmd** in the extracted folder.
+
+```sh
+cd "$HOME/Downloads/nadir-main" && bash start.sh
+```
+
+Keep the terminal open while you work. Press **Ctrl+C** to stop.
+
+The first launch needs internet access and can take several minutes. The launcher uses Node.js 24 if installed. Otherwise it downloads and verifies a copy in this folder. Reopen the same launcher to use the saved build.
+
+**Manual setup** requires [Node.js 24](https://nodejs.org/). If you use nvm, run `nvm install` and `nvm use` in the extracted folder first.
 
 ```sh
 npm ci
@@ -40,6 +53,8 @@ npm run dev
 ```
 
 Open [127.0.0.1:3460](http://127.0.0.1:3460). Catalog searches need internet access. Run `npm test` for tests and `npm run build` for a production build.
+
+[All four tools](https://joseluislandivars.github.io/nadir/) · Nadir, FieldYield, Parcel and Plot
 
 ## Credits
 
