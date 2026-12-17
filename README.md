@@ -40,4 +40,4 @@ Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not 
 
 ## How to cite
 
-Jose L. Landivar Scott. Nadir. 2026.
+Jose L. Landivar Scott (2026). *Nadir* ([v1.0.0](https://github.com/joseluislandivars/nadir/releases/tag/v1.0.0)).
