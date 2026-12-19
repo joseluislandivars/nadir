@@ -77,6 +77,19 @@ export function contentDisposition(filename: string): string {
   return `attachment; filename="${safe}"`;
 }
 
+/** Safari offers View for image/tiff. GeoTIFF downloads stay a plain attachment. */
+export function attachmentHeaders(filename: string, byteLength?: number | null): Headers {
+  const headers = new Headers();
+  headers.set("Content-Type", "application/octet-stream");
+  headers.set("Content-Disposition", contentDisposition(filename));
+  headers.set("X-Content-Type-Options", "nosniff");
+  if (byteLength != null && Number.isFinite(byteLength) && byteLength >= 0) {
+    headers.set("Content-Length", String(Math.trunc(byteLength)));
+    headers.set("x-nadir-bytes", String(Math.trunc(byteLength)));
+  }
+  return headers;
+}
+
 export function safeRangeHeader(value: string | null): string | null {
   if (!value || value.length > 64) return null;
   if (!/^bytes=\d*-\d*$/.test(value) || value === "bytes=-") return null;
@@ -132,7 +145,7 @@ export async function openAllowedDownload(
   return upstream;
 }
 
-export function downloadResponse(upstream: Response, filename: string): Response {
+export function downloadResponse(upstream: Response, filename: string, knownLength?: number | null): Response {
   if (upstream.status !== 200 && upstream.status !== 206) {
     void upstream.body?.cancel();
     return Response.json(
@@ -140,17 +153,15 @@ export function downloadResponse(upstream: Response, filename: string): Response
       { status: 502, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const headers = new Headers();
-  headers.set("Content-Disposition", contentDisposition(filename));
+  const rangeLength = upstream.headers.get("content-length");
+  const length =
+    rangeLength && /^\d+$/.test(rangeLength)
+      ? Number(rangeLength)
+      : upstream.status === 200
+        ? (knownLength ?? contentLengthHeader(upstream.headers))
+        : null;
+  const headers = attachmentHeaders(filename, length);
   headers.set("Cache-Control", "private, no-store");
-  headers.set("X-Content-Type-Options", "nosniff");
-  const type = upstream.headers.get("content-type") ?? "";
-  headers.set(
-    "Content-Type",
-    type && !/text\/html|application\/json|text\/plain/i.test(type) ? (type.split(";")[0]?.trim() || "application/octet-stream") : "application/octet-stream",
-  );
-  const length = upstream.headers.get("content-length");
-  if (length && /^\d+$/.test(length)) headers.set("Content-Length", length);
   if (upstream.status === 206) {
     const contentRange = upstream.headers.get("content-range");
     if (contentRange && /^bytes \d+-\d+\/(\d+|\*)$/.test(contentRange)) headers.set("Content-Range", contentRange);

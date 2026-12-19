@@ -1,6 +1,6 @@
 import "server-only";
 
-import { DownloadError, attachmentFilename, contentDisposition, downloadResponse, openAllowedDownload, probeContentLength, safeRangeHeader } from "@/lib/download";
+import { DownloadError, attachmentFilename, attachmentHeaders, contentLengthHeader, downloadResponse, openAllowedDownload, probeContentLength, safeRangeHeader } from "@/lib/download";
 import { CLIP_SOURCES, parseClipBBox } from "@/lib/downloads";
 import { NDVI_ENABLED, supportsNdvi } from "@/lib/ndvi";
 import { renderNdviDownload } from "@/lib/server/ndvi";
@@ -71,24 +71,17 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
       const filename = attachmentFilename(item, href, "image/tiff").replace(/(\.[^.]+)?$/, `${extra}-area.tif`);
       return fileResponse(new Uint8Array(buffer), filename, request.method);
     }
+    const filename = attachmentFilename(item, href, null);
     if (request.method === "HEAD") {
       const length = await probeContentLength(href, request.signal);
       if (length == null) return jsonError("The provider did not return the file.", 502);
-      return new Response(null, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "Content-Disposition": contentDisposition(attachmentFilename(item, href, null)),
-          "Content-Length": String(length),
-          // App routes drop Content-Length. The same size is repeated where clients can read it.
-          "x-nadir-bytes": String(length),
-          "Cache-Control": "private, no-store",
-          "X-Content-Type-Options": "nosniff",
-        },
-      });
+      const headers = attachmentHeaders(filename, length);
+      headers.set("Cache-Control", "private, no-store");
+      return new Response(null, { status: 200, headers });
     }
     const upstream = await openAllowedDownload(href, safeRangeHeader(request.headers.get("range")), request.signal);
-    return downloadResponse(upstream, attachmentFilename(item, href, upstream.headers.get("content-type")));
+    const knownLength = upstream.status === 200 && contentLengthHeader(upstream.headers) == null ? await probeContentLength(href, request.signal) : null;
+    return downloadResponse(upstream, filename, knownLength);
   } catch (error) {
     const status = error instanceof DownloadError ? error.status : 502;
     const message = error instanceof AreaError || error instanceof DownloadError ? error.message : safeUpstreamError(error);
@@ -97,27 +90,15 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
 }
 
 function streamResponse(stream: ReadableStream<Uint8Array>, filename: string, byteLength: number, method: string): Response {
-  const headers = new Headers({
-    "Content-Type": "image/tiff",
-    "Content-Disposition": contentDisposition(filename),
-    "Content-Length": String(byteLength),
-    "x-nadir-bytes": String(byteLength),
-    "Cache-Control": "private, max-age=300",
-    "X-Content-Type-Options": "nosniff",
-  });
+  const headers = attachmentHeaders(filename, byteLength);
+  headers.set("Cache-Control", "private, max-age=300");
   if (method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(stream, { status: 200, headers });
 }
 
 function fileResponse(bytes: Uint8Array, filename: string, method: string): Response {
-  const headers = new Headers({
-    "Content-Type": "image/tiff",
-    "Content-Disposition": contentDisposition(filename),
-    "Content-Length": String(bytes.byteLength),
-    "x-nadir-bytes": String(bytes.byteLength),
-    "Cache-Control": "private, max-age=300",
-    "X-Content-Type-Options": "nosniff",
-  });
+  const headers = attachmentHeaders(filename, bytes.byteLength);
+  headers.set("Cache-Control", "private, max-age=300");
   if (method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(Buffer.from(bytes), { status: 200, headers });
 }
