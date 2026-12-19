@@ -34,6 +34,8 @@ describe("language", () => {
     expect(translate("es", "Download")).toBe("Descargar escena completa");
     expect(translate("es", "Preparing file…")).toBe("Preparando archivo…");
     expect(translate("es", "Starting download…")).toBe("Iniciando descarga…");
+    expect(translate("es", "Include:")).toBe("Incluir:");
+    expect(translate("pt", "Include:")).toBe("Incluir:");
     expect(translate("pt", "Couldn't download file. Try again.")).toBe("Não foi possível baixar o arquivo. Tente de novo.");
     expect(translate("en", "Preparing file…")).toBe("Preparing file…");
     expect(translate("es", "Global land. Each scene is one Sentinel-2 tile, from Landsat or Sentinel-2.")).toBe(

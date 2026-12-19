@@ -56,6 +56,7 @@ export const PT: Record<string, string> = {
   About: "Sobre",
   Show: "Mostrar",
   Hide: "Ocultar",
+  "Include:": "Incluir:",
   "Download area": "Baixar área",
   "Download full scene": "Baixar cena completa",
   Download: "Baixar cena completa",

@@ -88,6 +88,7 @@ export const ES: Record<string, string> = {
   About: "Acerca de",
   Show: "Mostrar",
   Hide: "Ocultar",
+  "Include:": "Incluir:",
   "Download area": "Descargar área",
   "Download full scene": "Descargar escena completa",
   Download: "Descargar escena completa",
