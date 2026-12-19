@@ -17,7 +17,8 @@ export async function POST(request: Request) {
   const source = typeof record.source === "string" ? record.source : "";
   const item = typeof record.item === "string" ? record.item : "";
   const model = upscaleModelFor(source);
-  if (!model || !isCatalogId(source) || !isSafeItemId(item)) return new Response(null, { status: 400 });
+  if (source !== "sentinel-2" || !model) return jsonError("4× upscale is available for Sentinel-2 only.", 400);
+  if (!isCatalogId(source) || !isSafeItemId(item)) return new Response(null, { status: 400 });
   try {
     const geometry = record.geometry == null ? null : validateAndCleanGeometry(record.geometry);
     const bytes = await runUpscale(source, item, geometry, model, request.signal);

@@ -42,53 +42,57 @@ export function HlsBands({
           { key: "fmask", label: "Fmask" },
         ];
   return (
-    <>
-      <span className={dense ? "text-[11px] text-muted" : "text-[13px] text-muted"}>{t("Include:")}</span>
-      {options.map((option) => (
-        <BandToggle key={option.key} pressed={extras[option.key]} dense={dense} onClick={() => toggle(option.key)}>
-          {t(option.label)}
-        </BandToggle>
-      ))}
-      {area ? (
-        <PreparedDownload className={link} href={area}>
-          {t("Download area")}
-        </PreparedDownload>
-      ) : null}
-      {full ? (
-        <PreparedDownload className={link} href={full}>
-          {t(area ? "Download full scene" : "Download")}
-        </PreparedDownload>
-      ) : null}
+    <div className="grid w-full gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {area ? (
+          <PreparedDownload className={link} href={area}>
+            {t("Reflectance area")}
+          </PreparedDownload>
+        ) : null}
+        {full ? (
+          <PreparedDownload className={link} href={full}>
+            {t("Reflectance full scene")}
+          </PreparedDownload>
+        ) : null}
+      </div>
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={dense ? "text-[11px] text-muted" : "text-[13px] text-muted"}>{t("Include in reflectance:")}</span>
+        {options.map((option) => (
+          <BandToggle key={option.key} pressed={extras[option.key]} dense={dense} onClick={() => toggle(option.key)}>
+            {t(option.label)}
+          </BandToggle>
+        ))}
+      </span>
       {extras.fmask && areaHref ? (
         <PreparedDownload className={link} href={hlsHref(areaHref, extras, "fmask") ?? areaHref}>
-          {t("Fmask")}
+          {t("Fmask area")}
         </PreparedDownload>
       ) : null}
       {extras.fmask && fullHref && !areaHref ? (
         <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
-          {t("Fmask")}
+          {t("Fmask full scene")}
         </PreparedDownload>
       ) : null}
       {extras.fmask && areaHref && fullHref ? (
         <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
-          {t("Fmask full")}
+          {t("Fmask full scene")}
         </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && areaHref ? (
         <PreparedDownload className={link} href={hlsHref(areaHref, extras, "thermal") ?? areaHref}>
-          {t("Thermal")}
+          {t("Thermal area")}
         </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && fullHref && !areaHref ? (
         <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
-          {t("Thermal")}
+          {t("Thermal full scene")}
         </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && areaHref && fullHref ? (
         <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
-          {t("Thermal full")}
+          {t("Thermal full scene")}
         </PreparedDownload>
       ) : null}
-    </>
+    </div>
   );
 }

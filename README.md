@@ -27,7 +27,7 @@ The chart illustrates the [cloud filter](lib/view-results.ts) using simulated ca
 1. **Define the search.** Choose dates and a location or select **Search this area**. An area can cover up to 40,000 km² with up to 2,000 coordinates.
 2. **Query the [catalogs](lib/catalog.ts).** Nadir searches Earth Search for Sentinel-2 and Microsoft Planetary Computer for Landsat, Sentinel-1 RTC radar, HLS, NAIP, and Copernicus DEM. It also checks OpenAerialMap and [Maxar Open Data events](data/maxar-events.json). For Maxar, Nadir checks individual image footprints and dates within up to three events. It previews one overlapping image per nearby acquisition, up to eight per event. Open the event catalog for the full collection.
 3. **Compare scenes.** Filter by source and access, then sort by date, resolution, or cloud cover. The cloud limit starts at 40% and applies to Sentinel-2, Landsat, and HLS. Sentinel-2 uses the scene percentage. For Landsat and HLS, an available [clear-pixel estimate](lib/server/aoi-sample.ts) can refine the reading over a drawn area.
-4. **Inspect and export.** Select a scene to preview it. Depending on the source, download the area, the full file, or open the provider’s page. The optional [4× upscale](lib/upscale.ts) uses SEN2SR for Sentinel-2 and Satlas for Landsat and HLS. Finer pixels are model estimates.
+4. **Inspect and export.** Select a scene to preview it. Depending on the source, download the area, the full file, or open the provider’s page. The optional [4× upscale](lib/upscale.ts) uses SEN2SR for Sentinel-2. Finer pixels are model estimates.
 
 Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar, and Airbus appear as **portal links**. Their listings do not represent scene matches. Favorites stay in your browser. A shared link reruns the search.
 
@@ -37,12 +37,11 @@ Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar
 
 ![Side-by-side comparison of native 10 m Sentinel-2 imagery and 4× upscaled 2.5 m output using SEN2SR.](docs/images/upscale-comparison.png)
 
-The optional **4× upscale** downloads a GeoTIFF of the selected area with pixels four times finer on each side. It is available for Sentinel-2, Landsat, and HLS. The finer pixels are model estimates, so check them against the original before using them for measurement.
+The optional **4× upscale** downloads a GeoTIFF of the selected area with pixels four times finer on each side. It is available for Sentinel-2 only. The finer pixels are model estimates, so check them against the original before using them for measurement.
 
 | Source | Resolution | Output bands | Area limit | Model |
 | --- | --- | --- | --- | --- |
 | Sentinel-2 | 10 m → 2.5 m | 10 bands, B02–B12 (reflectance) | Up to 192 source pixels per side, about 1.9 km × 1.9 km | SEN2SR (`SEN2SRLite`) |
-| Landsat and HLS | 30 m → 7.5 m | RGB only (visual image, not reflectance) | Up to 96 source pixels per side, about 2.9 km × 2.9 km | Satlas Super-Resolution (`esrgan_1S2`) |
 
 The limits are set in [lib/upscale.ts](lib/upscale.ts). Nadir shows **Area too large for 4×** when the selected area is bigger than the limit.
 
@@ -50,7 +49,7 @@ The limits are set in [lib/upscale.ts](lib/upscale.ts). Nadir shows **Area too l
 
 Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
 
-The 4× upscale uses [SEN2SR](https://github.com/ESAOpenSR/SEN2SR) (`SEN2SRLite`) by **ESA OpenSR** for Sentinel-2 and [Satlas Super-Resolution](https://github.com/allenai/satlas-super-resolution) (`esrgan_1S2`) by the **Allen Institute for AI (Ai2)** for Landsat and HLS.
+The 4× upscale uses [SEN2SR](https://github.com/ESAOpenSR/SEN2SR) (`SEN2SRLite`) by **ESA OpenSR** for Sentinel-2.
 
 [MIT license](LICENSE) for the software. Imagery retains each provider’s terms, including CC BY-NC 4.0 for Maxar Open Data. Basemaps come from Esri, EOX Sentinel-2 cloudless, and OpenFreeMap.
 
