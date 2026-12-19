@@ -9,6 +9,7 @@ import { mappedEventStart, type MaxarEvent } from "@/lib/maxar";
 import { formatUtm, geodesicLengthMeters, measureAfterContextMenu, measureFeatures } from "@/lib/measure";
 import { writeShare } from "@/lib/share";
 import { areaDownloadHref, parseClipBBox } from "@/lib/downloads";
+import { downloadFilename, needsFetchedDownload } from "@/lib/prepare-download";
 import { styleKeepingCamera } from "@/lib/map-style";
 import { dBPercentileRescale, radarTileUrl, sceneFitZoom, sceneSelectionFit } from "@/lib/tiles";
 import { withinCloudLimit } from "@/lib/view-results";
@@ -151,6 +152,14 @@ describe("area downloads", () => {
     expect(areaDownloadHref("https://example.com/scene.tif", [-97, 30, -96, 31])).toBeNull();
     expect(parseClipBBox("-97.1,30.2,-97,30.3")).toEqual([-97.1, 30.2, -97, 30.3]);
     expect(parseClipBBox("0,1,0,2")).toBeNull();
+  });
+
+  it("fetches clipped files and leaves large full files to the browser", () => {
+    expect(needsFetchedDownload("/api/download?source=naip&item=ia&asset=image&clip=1&bbox=1,2,3,4")).toBe(true);
+    expect(needsFetchedDownload("/api/download?source=aerial&item=abc&asset=original")).toBe(false);
+    expect(needsFetchedDownload("https://maxar-opendata.s3.amazonaws.com/events/x-visual.tif")).toBe(false);
+    expect(downloadFilename('attachment; filename="scene-area.tif"')).toBe("scene-area.tif");
+    expect(downloadFilename(null)).toBe("nadir-download.tif");
   });
 });
 

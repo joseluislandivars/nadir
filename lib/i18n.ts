@@ -92,6 +92,8 @@ export const ES: Record<string, string> = {
   "Download full scene": "Descargar escena completa",
   Download: "Descargar escena completa",
   "Preparing file…": "Preparando archivo…",
+  "Starting download…": "Iniciando descarga…",
+  "Couldn't download file. Try again.": "No se pudo descargar el archivo. Inténtalo de nuevo.",
   "Download selected ({n})": "Descargar seleccionadas ({n})",
   "Scene details": "Detalles de la escena",
   "Share this view": "Compartir esta vista",

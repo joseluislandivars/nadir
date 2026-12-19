@@ -60,6 +60,8 @@ export const PT: Record<string, string> = {
   "Download full scene": "Baixar cena completa",
   Download: "Baixar cena completa",
   "Preparing file…": "Preparando arquivo…",
+  "Starting download…": "Iniciando download…",
+  "Couldn't download file. Try again.": "Não foi possível baixar o arquivo. Tente de novo.",
   "Download selected ({n})": "Baixar selecionadas ({n})",
   "Scene details": "Detalhes da cena",
   "Share this view": "Compartilhar esta vista",
