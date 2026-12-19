@@ -17,7 +17,6 @@ import {
   clipPixelWindow,
   cropPlanar,
   extractTile,
-  invertDisplayStretch,
   reflectIndex,
   reflectPadPlanar,
   reorderPlanar,
@@ -31,7 +30,6 @@ import {
   upscaleModelFor,
   aoiExceedsUpscale,
   upscaleMaxEdge,
-  UPSCALE_SATLAS_MAX_EDGE,
   upscaleRequestOpen,
   windowAffine,
 } from "@/lib/upscale";
@@ -60,7 +58,6 @@ describe("upscale model files", () => {
     expect(UPSCALE_MODEL_FILES.map((file) => file.name)).toEqual([
       "sen2sr-lite-10band-x4.onnx",
       "sen2sr-lite-10band-x4.onnx.data",
-      "satlas-esrgan-1s2.onnx",
     ]);
     for (const file of UPSCALE_MODEL_FILES) {
       const bytes = await readFile(path.join(process.cwd(), "models", file.name));
@@ -76,10 +73,8 @@ describe("upscale model choice", () => {
   it("picks the model from the source and skips radar and elevation", () => {
     expect(upscaleModelFor("sentinel-2")?.id).toBe("sen2sr");
     expect(upscaleModelFor("sentinel-2")?.bands).toEqual(["B02", "B03", "B04", "B05", "B06", "B07", "B08", "B8A", "B11", "B12"]);
-    expect(upscaleModelFor("hls")?.id).toBe("satlas");
-    expect(upscaleModelFor("hls")?.normalize).toBe("unit");
-    expect(upscaleModelFor("landsat")?.id).toBe("satlas");
-    expect(upscaleModelFor("landsat")?.normalize).toBe("landsat");
+    expect(upscaleModelFor("hls")).toBeNull();
+    expect(upscaleModelFor("landsat")).toBeNull();
     expect(upscaleModelFor("aerial")).toBeNull();
     expect(upscaleModelFor("maxar-open")).toBeNull();
     expect(upscaleModelFor("sentinel-1")).toBeNull();
@@ -188,10 +183,8 @@ describe("upscale radiometry", () => {
     expect(aoiExceedsUpscale([-97.2, 30.2, -97.0, 30.4], 10)).toBe(true);
     expect(aoiExceedsUpscale([-97.01, 30.2, -97.0, 30.21], 10)).toBe(false);
     expect(upscaleMaxEdge("sentinel-2")).toBe(192);
-    expect(upscaleMaxEdge("hls")).toBe(UPSCALE_SATLAS_MAX_EDGE);
-    expect(upscaleMaxEdge("landsat")).toBe(UPSCALE_SATLAS_MAX_EDGE);
-    expect(aoiExceedsUpscale([-91.09, 33.34, -91.05, 33.38], 30, upscaleMaxEdge("hls"))).toBe(true);
-    expect(aoiExceedsUpscale([-91.072, 33.344, -91.068, 33.347], 30, upscaleMaxEdge("hls"))).toBe(false);
+    expect(upscaleMaxEdge("hls")).toBe(0);
+    expect(upscaleMaxEdge("landsat")).toBe(0);
   });
 });
 
@@ -247,17 +240,13 @@ describe("upscale GeoTIFF", () => {
 });
 
 describe("upscale padding and band order", () => {
-  it("pads, reorders to B4 B3 B2 B8, and divides a display stretch", () => {
+  it("pads and reorders to B4 B3 B2 B8", () => {
     const planar = new Float32Array([1, 2, 3, 4]);
     const padded = reflectPadPlanar(planar, 2, 2, 1, 1);
     expect(padded.length).toBe(16);
     expect(padded[5]).toBe(1);
     const ordered = reorderPlanar(new Float32Array([10, 20, 30, 40, 50, 60, 70, 80, 90, 100]), 1, 1, SEN2_OUTPUT_INDEX);
     expect(Array.from(ordered)).toEqual([30, 20, 10, 70, 40, 50, 60, 80, 90, 100]);
-    const stretched = new Float32Array([1, 2]);
-    invertDisplayStretch(stretched);
-    expect(stretched[0]).toBeCloseTo(0.1);
-    expect(stretched[1]).toBeCloseTo(0.2);
     const cropped = cropPlanar(padded, 4, 4, 1, 1);
     expect(cropped.width).toBe(2);
     expect(Array.from(cropped.planar)).toEqual([1, 2, 3, 4]);
