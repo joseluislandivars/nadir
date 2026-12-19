@@ -10,6 +10,40 @@ export function needsPreparedDownload(href: string): boolean {
   return href.includes("source=sentinel-1") && !href.includes("clip=1");
 }
 
+/** Clipped and other server-built area files are small enough to fetch before saving. */
+export function needsFetchedDownload(href: string): boolean {
+  return href.includes("clip=1") || needsPreparedDownload(href);
+}
+
+export function downloadFilename(disposition: string | null, fallback = "nadir-download.tif"): string {
+  const match = /filename="([^"]+)"/.exec(disposition ?? "");
+  const name = (match?.[1] || fallback).replace(/[\\/]/g, "_").trim();
+  return name || fallback;
+}
+
+export async function saveFetchedDownload(href: string): Promise<void> {
+  if (needsPreparedDownload(href)) {
+    await savePreparedDownload(href);
+    return;
+  }
+  const response = await fetch(href, { cache: "no-store" });
+  const type = response.headers.get("content-type") ?? "";
+  if (!response.ok || type.includes("application/json")) {
+    throw new Error(await downloadError(response));
+  }
+  const blob = await response.blob();
+  if (blob.size === 0) throw new Error("Couldn't download file. Try again.");
+  const name = downloadFilename(response.headers.get("content-disposition"));
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export async function savePreparedDownload(href: string): Promise<void> {
   if (!needsPreparedDownload(href)) {
     clickDownload(href);
@@ -48,5 +82,5 @@ async function downloadError(response: Response): Promise<string> {
   } catch {
     // A HEAD response often has no body.
   }
-  return "That download is not available.";
+  return "Couldn't download file. Try again.";
 }

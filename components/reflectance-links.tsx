@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/locale";
+import { PreparedDownload } from "@/components/prepared-download";
 import { reflectanceHref } from "@/lib/downloads";
 
 export function ReflectanceLinks({ areaHref, dense = false }: { areaHref: string; dense?: boolean }) {
@@ -13,12 +14,12 @@ export function ReflectanceLinks({ areaHref, dense = false }: { areaHref: string
     : "inline-flex h-11 items-center bg-transparent p-0 text-sm font-medium leading-none text-blue";
   return (
     <>
-      <a className={link} href={areaHref} download>
+      <PreparedDownload className={link} href={areaHref}>
         {t("Visual (RGB, 8-bit)")}
-      </a>
-      <a className={link} href={reflectanceHref(areaHref, edges, scl)} download>
+      </PreparedDownload>
+      <PreparedDownload className={link} href={reflectanceHref(areaHref, edges, scl)}>
         {t("Reflectance (L2A)")}
-      </a>
+      </PreparedDownload>
       <button type="button" aria-pressed={edges} className={link} onClick={() => setEdges((value) => !value)}>
         {t("Red edge and SWIR")}
       </button>

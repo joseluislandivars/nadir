@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/locale";
+import { PreparedDownload } from "@/components/prepared-download";
 import { emptyHlsExtras, hlsHref, hlsKind, type HlsExtras } from "@/lib/hls";
 
 export function HlsBands({
@@ -47,44 +48,44 @@ export function HlsBands({
         </button>
       ))}
       {area ? (
-        <a className={link} href={area} download>
+        <PreparedDownload className={link} href={area}>
           {t("Download area")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {full ? (
-        <a className={link} href={full} download>
+        <PreparedDownload className={link} href={full}>
           {t(area ? "Download full scene" : "Download")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {extras.fmask && areaHref ? (
-        <a className={link} href={hlsHref(areaHref, extras, "fmask") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(areaHref, extras, "fmask") ?? areaHref}>
           {t("Fmask")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {extras.fmask && fullHref && !areaHref ? (
-        <a className={link} href={hlsHref(fullHref, extras, "fmask") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
           {t("Fmask")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {extras.fmask && areaHref && fullHref ? (
-        <a className={link} href={hlsHref(fullHref, extras, "fmask") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
           {t("Fmask full")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && areaHref ? (
-        <a className={link} href={hlsHref(areaHref, extras, "thermal") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(areaHref, extras, "thermal") ?? areaHref}>
           {t("Thermal")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && fullHref && !areaHref ? (
-        <a className={link} href={hlsHref(fullHref, extras, "thermal") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
           {t("Thermal")}
-        </a>
+        </PreparedDownload>
       ) : null}
       {kind === "L30" && extras.thermal && areaHref && fullHref ? (
-        <a className={link} href={hlsHref(fullHref, extras, "thermal") ?? undefined} download>
+        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
           {t("Thermal full")}
-        </a>
+        </PreparedDownload>
       ) : null}
     </>
   );
