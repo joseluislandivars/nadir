@@ -7,7 +7,7 @@ import { renderNdviDownload } from "@/lib/server/ndvi";
 import { AreaError } from "@/lib/geo";
 import { hlsExtrasFromParams, isHlsReflectanceAsset } from "@/lib/hls";
 import { clipCog } from "@/lib/server/clip-cog";
-import { clipLandsatArea, clipReflectance, clipSentinel1Area } from "@/lib/server/clip-area";
+import { clipLandsatArea, clipReflectance, clipSentinel1Area, streamReflectance } from "@/lib/server/clip-area";
 import { renderHls } from "@/lib/server/hls-scene";
 import { allow, clientKey, jsonError } from "@/lib/server/runtime";
 import { resolveDownloadTarget } from "@/lib/server/search";
@@ -47,10 +47,14 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
       }
     }
     const href = await resolveDownloadTarget(source, item, asset, request.signal);
+    const product = url.searchParams.get("product");
+    const edges = url.searchParams.get("edges") === "1";
+    const scl = url.searchParams.get("scl") === "1";
+    if (source === "sentinel-2" && product === "reflectance" && !clip) {
+      const rendered = await streamReflectance(item, edges, scl, request.signal);
+      return streamResponse(rendered.stream, rendered.filename, rendered.byteLength, request.method);
+    }
     if (clip && bbox) {
-      const product = url.searchParams.get("product");
-      const edges = url.searchParams.get("edges") === "1";
-      const scl = url.searchParams.get("scl") === "1";
       const buffer =
         source === "sentinel-2" && product === "reflectance"
           ? await clipReflectance(item, bbox, edges, scl, request.signal)

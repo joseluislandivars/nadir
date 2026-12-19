@@ -11,7 +11,7 @@ import type { AreaGeometry, BBox, ImageryResult, SearchRequest, SearchResponse, 
 import { planetaryTileUrl, sentinel1FalseColorUrl, sentinel1PreviewUrl, sentinelCogTileUrl } from "@/lib/tiles";
 import { rtcStretch } from "@/lib/server/radar-stretch";
 import { matchAsset } from "@/lib/hls";
-import { HLS_UPSCALE_ASSETS, LANDSAT_UPSCALE_ASSETS, SEN2_UPSCALE_ASSETS } from "@/lib/upscale";
+import { SEN2_UPSCALE_ASSETS } from "@/lib/upscale";
 import { isSafeItemId, resolvePublicHref } from "@/lib/urls";
 import { cachedItem, fetchJson, rememberItem, signPlanetaryComputer, signPlanetaryComputerMany, withUpstream } from "@/lib/server/runtime";
 import { inRangeTotal, sceneInDateRange } from "@/lib/dates";
@@ -557,8 +557,7 @@ export async function upscaleInputs(
   signal?: AbortSignal,
 ): Promise<{ files: { href: string; samples: number[] }[] } | null> {
   if (!isSafeItemId(item)) return null;
-  const names =
-    source === "sentinel-2" ? SEN2_UPSCALE_ASSETS : source === "hls" ? HLS_UPSCALE_ASSETS : source === "landsat" ? LANDSAT_UPSCALE_ASSETS : null;
+  const names = source === "sentinel-2" ? SEN2_UPSCALE_ASSETS : null;
   if (!names) return null;
   const feature = await sceneFeature(source, item, signal);
   if (!feature?.assets) return null;

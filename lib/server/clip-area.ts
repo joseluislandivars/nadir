@@ -3,11 +3,13 @@ import "server-only";
 import proj4 from "proj4";
 import { boaOffset, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, hlsAreaBands, landsatAreaBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
 import { bilinear, fitAffine, invertAffine, projectedGrid, utmEpsg, type Gcp } from "@/lib/gcp";
-import { writeGeoTiff, type SampleKind } from "@/lib/geotiff-write";
+import { encodeSamples, planStripedGeoTiff, writeGeoTiff, type BandSpec, type SampleKind } from "@/lib/geotiff-write";
 import { AreaError } from "@/lib/geo";
 import type { BBox } from "@/lib/types";
 import { frameOf, gdalFacts, kindOf, NoAffineError, openCog } from "@/lib/server/clip-cog";
+import { crsOf } from "@/lib/server/cog";
 import { itemProperties, sentinel1GrdHref, signedAsset } from "@/lib/server/search";
+import type { GeoTIFFImage } from "geotiff";
 
 const MAX_EDGE = CLIP_MAX_EDGE;
 
@@ -15,6 +17,109 @@ export async function clipReflectance(item: string, bbox: BBox, edges: boolean, 
   const properties = await itemProperties("sentinel-2", item, signal);
   const offset = boaOffset(typeof properties["s2:processing_baseline"] === "string" || typeof properties["s2:processing_baseline"] === "number" ? String(properties["s2:processing_baseline"]) : undefined);
   return clipNamedBands("sentinel-2", item, s2ReflectanceBands(edges, scl, offset), bbox, signal, { nodata: 0, preferPlan: true });
+}
+
+/** Full Sentinel-2 L2A stack, streamed so a 10 m tile does not have to fit in memory. */
+export async function streamReflectance(
+  item: string,
+  edges: boolean,
+  scl: boolean,
+  signal?: AbortSignal,
+): Promise<{ stream: ReadableStream<Uint8Array>; byteLength: number; filename: string }> {
+  const properties = await itemProperties("sentinel-2", item, signal);
+  const offset = boaOffset(typeof properties["s2:processing_baseline"] === "string" || typeof properties["s2:processing_baseline"] === "number" ? String(properties["s2:processing_baseline"]) : undefined);
+  const bands = s2ReflectanceBands(edges, scl, offset);
+  const opened: { band: ClipBand; image: GeoTIFFImage }[] = [];
+  for (const band of bands) {
+    const href = await signedAsset("sentinel-2", item, band.asset, signal);
+    if (!href) throw new AreaError("That download is not available.");
+    opened.push({ band, image: await openCog(href, signal) });
+  }
+  const reference = opened.reduce((best, entry) => (entry.image.getWidth() * entry.image.getHeight() > best.image.getWidth() * best.image.getHeight() ? entry : best));
+  const grid = fullGrid(reference.image);
+  const kinds = opened.map((entry) => kindOf(entry.image, []));
+  const kind = widest(kinds);
+  const rowsPerStrip = 64;
+  const specs: BandSpec[] = opened.map((entry) => ({
+    description: entry.band.description,
+    color: entry.band.color,
+    scale: entry.band.scale,
+    offset: entry.band.offset,
+  }));
+  const plan = planStripedGeoTiff({
+    width: grid.width,
+    height: grid.height,
+    channels: opened.length,
+    kind,
+    originX: grid.originX,
+    originY: grid.originY,
+    pixelX: grid.pixelX,
+    pixelY: grid.pixelY,
+    epsg: grid.epsg,
+    nodata: 0,
+    bands: specs,
+    rowsPerStrip,
+  });
+  const extra = `${edges ? "-edges" : ""}${scl ? "-scl" : ""}`;
+  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        controller.enqueue(plan.header);
+        for (let row = 0; row < grid.height; row += rowsPerStrip) {
+          if (signal?.aborted) throw new AreaError("That download is not available.");
+          const rows = Math.min(rowsPerStrip, grid.height - row);
+          const strip = allocSamples(rows * grid.width * opened.length, kind);
+          for (let channel = 0; channel < opened.length; channel += 1) {
+            const entry = opened[channel];
+            if (!entry) continue;
+            const values = await readFullStrip(entry.image, grid.width, grid.height, row, rows, entry.band.resample);
+            copyBand(strip, values, channel, opened.length);
+          }
+          controller.enqueue(encodeSamples(strip, kind));
+        }
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+  });
+  return { stream, byteLength: plan.totalBytes, filename: `${stem}-reflectance${extra}.tif` };
+}
+
+function fullGrid(image: GeoTIFFImage): { width: number; height: number; originX: number; originY: number; pixelX: number; pixelY: number; epsg: number } {
+  const crs = crsOf(image);
+  const extent = image.getBoundingBox();
+  const width = image.getWidth();
+  const height = image.getHeight();
+  if (!crs || extent.length < 4 || width < 2 || height < 2) throw new AreaError("That download is not available.");
+  const [minX, minY, maxX, maxY] = extent as [number, number, number, number];
+  return { width, height, originX: minX, originY: maxY, pixelX: (maxX - minX) / width, pixelY: (maxY - minY) / height, epsg: crs.epsg };
+}
+
+async function readFullStrip(
+  image: GeoTIFFImage,
+  width: number,
+  height: number,
+  row: number,
+  rows: number,
+  resample: "bilinear" | "nearest",
+): Promise<ArrayLike<number>> {
+  const sourceWidth = image.getWidth();
+  const sourceHeight = image.getHeight();
+  const same = sourceWidth === width && sourceHeight === height;
+  const top = same ? row : Math.floor((row * sourceHeight) / height);
+  const bottom = same ? row + rows : Math.min(sourceHeight, Math.max(top + 1, Math.ceil(((row + rows) * sourceHeight) / height)));
+  const raster = await image.readRasters({
+    window: [0, top, sourceWidth, bottom],
+    ...(same ? {} : { width, height: rows, resampleMethod: resample }),
+    samples: [0],
+    interleave: false,
+    fillValue: 0,
+  });
+  const values = Array.isArray(raster) ? raster[0] : raster;
+  if (!values || values.length !== width * rows) throw new AreaError("That download is not available.");
+  return values;
 }
 
 export async function clipHlsArea(item: string, bbox: BBox, signal?: AbortSignal): Promise<ArrayBuffer> {

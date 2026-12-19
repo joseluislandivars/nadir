@@ -13,7 +13,6 @@ import {
   UPSCALE_MAX_RUNNING,
   UPSCALE_TILE,
   upscaleQueueAccepts,
-  aoiExceedsUpscale,
   upscaleMaxEdge,
   addBoaOffset,
   blendUpscale,
@@ -28,7 +27,6 @@ import {
 } from "@/lib/upscale";
 import { removePhaseGrid } from "@/lib/sen2-phase-grid";
 import { writeUpscaleGeotiff } from "@/lib/upscale-tiff";
-import { visualRgb } from "@/lib/visual";
 import { boaOffset } from "@/lib/clip-plan";
 import { readAligned } from "@/lib/server/cog-window";
 import { itemProperties, upscaleInputs } from "@/lib/server/search";
@@ -68,7 +66,6 @@ export async function runUpscale(
     const inputs = await upscaleInputs(source, item, signal);
     if (!inputs) return null;
     const maxEdge = upscaleMaxEdge(source);
-    if (geometry && source !== "sentinel-2" && aoiExceedsUpscale(geometryBBox(geometry), 30, maxEdge)) return null;
     const raster = await readAligned(
       inputs.files,
       geometry ? geometryBBox(geometry) : null,
@@ -78,7 +75,7 @@ export async function runUpscale(
     );
     if (raster && (raster.width > maxEdge || raster.height > maxEdge)) return null;
     if (!raster || raster.channels !== model.bands.length) return null;
-    const boaAddOffset = model.id === "sen2sr" ? boaOffset((await itemProperties(source, item, signal))["s2:processing_baseline"]) : 0;
+    const boaAddOffset = boaOffset((await itemProperties(source, item, signal))["s2:processing_baseline"]);
     addBoaOffset(raster.planar, boaAddOffset);
     const paddedWidth = raster.width + UPSCALE_PAD * 2;
     const paddedHeight = raster.height + UPSCALE_PAD * 2;
@@ -97,19 +94,17 @@ export async function runUpscale(
         if (!tensor || tensor.dims[1] !== raster.channels) return null;
         const pixels = Float32Array.from(tensor.data as ArrayLike<number>);
         const side = Math.round(Math.sqrt(pixels.length / raster.channels));
-        if (model.id === "sen2sr" && side * side * raster.channels === pixels.length) removePhaseGrid(pixels, side, side, raster.channels);
+        if (side * side * raster.channels === pixels.length) removePhaseGrid(pixels, side, side, raster.channels);
         tiles.push({ x, y, pixels });
       }
     }
     const blended = blendUpscale(tiles, paddedWidth, paddedHeight, raster.channels, UPSCALE_OVERLAP, UPSCALE_SCALE);
     clampReflectanceFloor(blended);
     const cropped = cropPlanar(blended, paddedWidth * UPSCALE_SCALE, paddedHeight * UPSCALE_SCALE, raster.channels, UPSCALE_PAD * UPSCALE_SCALE);
-    const planar = model.id === "sen2sr" ? reorderPlanar(cropped.planar, cropped.width, cropped.height, SEN2_OUTPUT_INDEX) : cropped.planar;
+    const planar = reorderPlanar(cropped.planar, cropped.width, cropped.height, SEN2_OUTPUT_INDEX);
     const geo = scaledAffine(raster, UPSCALE_SCALE);
-    const visual = model.id === "satlas" ? visualRgb(planar, cropped.width, cropped.height, raster.planar, raster.width, raster.height) : undefined;
     return writeUpscaleGeotiff({
       planar,
-      ...(visual ? { visual } : {}),
       width: cropped.width,
       height: cropped.height,
       channels: planar.length / (cropped.width * cropped.height),
@@ -146,7 +141,7 @@ async function loadSession(model: UpscaleModel): Promise<OrtSession> {
   });
 }
 
-async function verifiedUpscaleOnnx(id: "sen2sr" | "satlas"): Promise<string> {
+async function verifiedUpscaleOnnx(id: "sen2sr"): Promise<string> {
   const files = UPSCALE_MODEL_FILES.filter((file) => file.model === id);
   let onnx = "";
   for (const file of files) {
