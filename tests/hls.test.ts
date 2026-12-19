@@ -1,7 +1,7 @@
 import { fromArrayBuffer } from "geotiff";
 import { describe, expect, it } from "vitest";
 import { writeGeoTiff } from "@/lib/geotiff-write";
-import { hlsBandToken, hlsFilename, hlsHref, hlsStackBands, matchAsset } from "@/lib/hls";
+import { hlsBandToken, hlsFilename, hlsHref, hlsReflectancePills, hlsStackBands, matchAsset } from "@/lib/hls";
 import { toInt16 } from "@/lib/samples";
 
 describe("HLS bands", () => {
@@ -58,6 +58,13 @@ describe("HLS bands", () => {
     expect(href).toContain("coastal=1");
     expect(href).not.toContain("fmask=1");
     expect(hlsHref(href, { coastal: false, cirrus: false, rededge: false, vapor: false, fmask: false, thermal: false }, "thermal")).toContain("part=thermal");
+  });
+
+  it("offers only the optional bands that stack into the reflectance file", () => {
+    expect(hlsReflectancePills("L30").map((pill) => pill.key)).toEqual(["coastal", "cirrus"]);
+    expect(hlsReflectancePills("S30").map((pill) => pill.key)).toEqual(["coastal", "rededge", "vapor", "cirrus"]);
+    expect(hlsReflectancePills("L30").some((pill) => pill.label === "Fmask" || pill.label === "Thermal")).toBe(false);
+    expect(hlsReflectancePills("S30").some((pill) => pill.label === "Fmask" || pill.label === "Thermal")).toBe(false);
   });
 });
 

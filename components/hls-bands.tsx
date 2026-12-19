@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useT } from "@/components/locale";
 import { BandToggle } from "@/components/band-toggle";
 import { PreparedDownload } from "@/components/prepared-download";
-import { emptyHlsExtras, hlsHref, hlsKind, type HlsExtras } from "@/lib/hls";
+import { emptyHlsExtras, hlsHref, hlsKind, hlsReflectancePills, type HlsExtras } from "@/lib/hls";
 
 export function HlsBands({
   itemId,
@@ -26,21 +26,10 @@ export function HlsBands({
   const toggle = (key: keyof HlsExtras) => setExtras((current) => ({ ...current, [key]: !current[key] }));
   const area = hlsHref(areaHref, extras);
   const full = hlsHref(fullHref, extras);
-  const options: { key: keyof HlsExtras; label: string }[] =
-    kind === "L30"
-      ? [
-          { key: "coastal", label: "Coastal" },
-          { key: "cirrus", label: "Cirrus" },
-          { key: "fmask", label: "Fmask" },
-          { key: "thermal", label: "Thermal" },
-        ]
-      : [
-          { key: "coastal", label: "Coastal" },
-          { key: "rededge", label: "Red edge" },
-          { key: "vapor", label: "Water vapor" },
-          { key: "cirrus", label: "Cirrus" },
-          { key: "fmask", label: "Fmask" },
-        ];
+  const fmaskArea = hlsHref(areaHref, extras, "fmask");
+  const fmaskFull = hlsHref(fullHref, extras, "fmask");
+  const thermalArea = kind === "L30" ? hlsHref(areaHref, extras, "thermal") : null;
+  const thermalFull = kind === "L30" ? hlsHref(fullHref, extras, "thermal") : null;
   return (
     <div className="grid w-full gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -57,41 +46,39 @@ export function HlsBands({
       </div>
       <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
         <span className={dense ? "text-[11px] text-muted" : "text-[13px] text-muted"}>{t("Include in reflectance:")}</span>
-        {options.map((option) => (
+        {hlsReflectancePills(kind).map((option) => (
           <BandToggle key={option.key} pressed={extras[option.key]} dense={dense} onClick={() => toggle(option.key)}>
             {t(option.label)}
           </BandToggle>
         ))}
       </span>
-      {extras.fmask && areaHref ? (
-        <PreparedDownload className={link} href={hlsHref(areaHref, extras, "fmask") ?? areaHref}>
-          {t("Fmask area")}
-        </PreparedDownload>
+      {fmaskArea || fmaskFull ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {fmaskArea ? (
+            <PreparedDownload className={link} href={fmaskArea}>
+              {t("Fmask area")}
+            </PreparedDownload>
+          ) : null}
+          {fmaskFull ? (
+            <PreparedDownload className={link} href={fmaskFull}>
+              {t("Fmask full scene")}
+            </PreparedDownload>
+          ) : null}
+        </div>
       ) : null}
-      {extras.fmask && fullHref && !areaHref ? (
-        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
-          {t("Fmask full scene")}
-        </PreparedDownload>
-      ) : null}
-      {extras.fmask && areaHref && fullHref ? (
-        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "fmask") ?? fullHref}>
-          {t("Fmask full scene")}
-        </PreparedDownload>
-      ) : null}
-      {kind === "L30" && extras.thermal && areaHref ? (
-        <PreparedDownload className={link} href={hlsHref(areaHref, extras, "thermal") ?? areaHref}>
-          {t("Thermal area")}
-        </PreparedDownload>
-      ) : null}
-      {kind === "L30" && extras.thermal && fullHref && !areaHref ? (
-        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
-          {t("Thermal full scene")}
-        </PreparedDownload>
-      ) : null}
-      {kind === "L30" && extras.thermal && areaHref && fullHref ? (
-        <PreparedDownload className={link} href={hlsHref(fullHref, extras, "thermal") ?? fullHref}>
-          {t("Thermal full scene")}
-        </PreparedDownload>
+      {thermalArea || thermalFull ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {thermalArea ? (
+            <PreparedDownload className={link} href={thermalArea}>
+              {t("Thermal area")}
+            </PreparedDownload>
+          ) : null}
+          {thermalFull ? (
+            <PreparedDownload className={link} href={thermalFull}>
+              {t("Thermal full scene")}
+            </PreparedDownload>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

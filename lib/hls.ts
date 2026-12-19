@@ -19,6 +19,22 @@ export function hlsKind(itemId: string): HlsKind {
   return itemId.startsWith("HLS.L30.") ? "L30" : "S30";
 }
 
+/** Optional bands that stack into the reflectance GeoTIFF. Fmask and thermal are separate files. */
+export function hlsReflectancePills(kind: HlsKind): { key: "coastal" | "cirrus" | "rededge" | "vapor"; label: string }[] {
+  if (kind === "L30") {
+    return [
+      { key: "coastal", label: "Coastal" },
+      { key: "cirrus", label: "Cirrus" },
+    ];
+  }
+  return [
+    { key: "coastal", label: "Coastal" },
+    { key: "rededge", label: "Red edge" },
+    { key: "vapor", label: "Water vapor" },
+    { key: "cirrus", label: "Cirrus" },
+  ];
+}
+
 export function emptyHlsExtras(): HlsExtras {
   return { coastal: false, cirrus: false, rededge: false, vapor: false, fmask: false, thermal: false };
 }
