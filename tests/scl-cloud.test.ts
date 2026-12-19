@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CLIP_MAX_BANDS, CLIP_MAX_BYTES, CLIP_MAX_EDGE, clipWindowFits, s2ReflectanceBands } from "@/lib/clip-plan";
+import { CLIP_MAX_BANDS, CLIP_MAX_BYTES, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, s2ReflectanceBands } from "@/lib/clip-plan";
+import { hlsStackBands } from "@/lib/hls";
 import { bboxPolygon, geometryContainsPoint } from "@/lib/geo";
 import { SCL_MAX_SIDE, sclCloudPercent, sclSampleSize } from "@/lib/scl-cloud";
 
@@ -38,6 +39,11 @@ describe("Sentinel-2 SCL cloud", () => {
     expect(clipWindowFits(CLIP_MAX_EDGE + 1, 16, 1)).toBe(false);
     expect(clipWindowFits(16, 16, CLIP_MAX_BANDS + 1)).toBe(false);
     expect(s2ReflectanceBands(true, true, 0).length).toBeLessThanOrEqual(CLIP_MAX_BANDS);
+    expect(hlsStackBands("S30", { coastal: true, cirrus: true, rededge: true, vapor: true, fmask: false, thermal: false }).length).toBeLessThanOrEqual(CLIP_MAX_BANDS);
+    const fitted = clipFitSize(4000, 3000, 4);
+    expect(fitted).not.toBeNull();
+    expect(clipWindowFits(fitted!.width, fitted!.height, 4)).toBe(true);
+    expect(fitted!.width).toBeLessThanOrEqual(CLIP_MAX_EDGE);
     expect(clipWindowFits(256, 256, s2ReflectanceBands(true, true, 0).length)).toBe(true);
   });
 });
