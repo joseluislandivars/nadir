@@ -363,7 +363,7 @@ export function ResultsPanel({
                   }}
                 >
                   {downloading ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> : null}
-                  {fill("Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
+                  {downloading ? t("Preparing download…") : fill(geometry ? "Download selected areas ({n})" : "Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
                 </button>
               ) : null}
               {downloadNote ? <p className="mb-1.5 text-center text-xs text-[#9f2d20]">{t(downloadNote)}</p> : null}
@@ -663,7 +663,6 @@ function Detail({
             >
               {t("Download 4× upscale")}
             </button>
-            {upscale.id === "satlas" ? <p className="text-center text-[11px] text-muted">{t("Visual only, not reflectance")}</p> : null}
             {upscaling ? (
               <p className="inline-flex items-center justify-center gap-2 text-xs text-muted">
                 <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/15 border-t-black/70" aria-hidden="true" />
@@ -674,17 +673,14 @@ function Detail({
             ) : null}
           </div>
         ) : null}
-        {result.sourceId === "sentinel-2" && areaHref ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <ReflectanceLinks areaHref={areaHref} />
-          </div>
-        ) : null}
+        {result.sourceId === "sentinel-2" ? <ReflectanceLinks areaHref={areaHref} fullHref={fullHref} /> : null}
         {result.sourceId === "hls" ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <HlsBands itemId={result.itemId} areaHref={areaHref} fullHref={areaHref ? null : fullHref} />
-          </div>
-        ) : result.sourceId === "sentinel-2" && areaHref ? null : result.sourceId === "sentinel-1" && !areaHref ? null : (
-          <AssetLinkButton href={areaHref ?? fullHref} />
+          <HlsBands itemId={result.itemId} areaHref={areaHref} fullHref={fullHref} />
+        ) : result.sourceId === "sentinel-2" ? null : result.sourceId === "sentinel-1" && !areaHref ? null : (
+          <>
+            {areaHref ? <AssetLinkButton href={areaHref} area /> : null}
+            {fullHref && result.sourceId !== "sentinel-1" ? <AssetLinkButton href={fullHref} area={false} /> : null}
+          </>
         )}
         {NDVI_ENABLED && supportsNdvi(result.sourceId) ? (
           <a className="inline-flex h-11 items-center justify-center rounded-full border border-black/10 text-sm font-medium" href={ndviDownloadHref(result.sourceId, result.itemId, geometry) ?? undefined}>
@@ -705,12 +701,12 @@ function Detail({
   );
 }
 
-function AssetLinkButton({ href }: { href: string | null }) {
+function AssetLinkButton({ href, area }: { href: string | null; area: boolean }) {
   const t = useT();
   if (!href) return null;
   return (
     <PreparedDownload href={href} className="flex h-11 items-center justify-center gap-2 rounded-full bg-blue px-3 text-sm font-medium text-white">
-      {t(href.includes("clip=1") ? "Download area" : "Download")}
+      {t(area ? "Download area" : "Full scene")}
     </PreparedDownload>
   );
 }

@@ -1,5 +1,5 @@
 import JSZip from "jszip";
-import { needsPreparedDownload, savePreparedDownload } from "@/lib/prepare-download";
+import { needsFetchedDownload, needsPreparedDownload, saveFetchedDownload, savePreparedDownload } from "@/lib/prepare-download";
 
 const ZIP_LIMIT = 64 * 1024 * 1024;
 
@@ -8,7 +8,10 @@ export async function downloadScenes(hrefs: string[]): Promise<void> {
   const list = [...new Set(hrefs.filter((href) => href.length > 0))];
   if (list.length === 0) return;
   if (list.length === 1 || list.some((href) => needsPreparedDownload(href))) {
-    for (const href of list) await savePreparedDownload(href);
+    for (const href of list) {
+      if (needsFetchedDownload(href)) await saveFetchedDownload(href);
+      else await savePreparedDownload(href);
+    }
     return;
   }
   const sizes = await Promise.all(list.map(contentLength));
