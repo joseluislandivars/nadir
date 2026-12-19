@@ -2,7 +2,7 @@
 
 [Open Nadir in your browser](https://nadir.apps.grok.bot) to find satellite and aerial imagery for a place or field. Search by name or latitude and longitude, draw a rectangle, or drop a GeoJSON, KML, KMZ, or zipped shapefile onto the map.
 
-[Watch the Nadir walkthrough](https://joseluislandivars.github.io/field-tools/#watch-nadir) (25 seconds, English) · [Captions](docs/videos/Nadir-English.srt)
+[Watch the Nadir walkthrough](https://joseluislandivars.github.io/field-tools/#watch-nadir) (25 seconds, English)
 
 https://github.com/user-attachments/assets/eaa46adc-4a4b-4c75-aaa4-3ef28ce71397
 
