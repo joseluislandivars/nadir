@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/locale";
+import { BandToggle } from "@/components/band-toggle";
 import { PreparedDownload } from "@/components/prepared-download";
 import { reflectanceHref } from "@/lib/downloads";
 
@@ -20,12 +21,15 @@ export function ReflectanceLinks({ areaHref, dense = false }: { areaHref: string
       <PreparedDownload className={link} href={reflectanceHref(areaHref, edges, scl)}>
         {t("Reflectance (L2A)")}
       </PreparedDownload>
-      <button type="button" aria-pressed={edges} className={link} onClick={() => setEdges((value) => !value)}>
-        {t("Red edge and SWIR")}
-      </button>
-      <button type="button" aria-pressed={scl} className={link} onClick={() => setScl((value) => !value)}>
-        {t("SCL")}
-      </button>
+      <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
+        <span className={dense ? "text-[11px] text-muted" : "text-[13px] text-muted"}>{t("Include:")}</span>
+        <BandToggle pressed={edges} dense={dense} onClick={() => setEdges((value) => !value)}>
+          {t("Red edge and SWIR")}
+        </BandToggle>
+        <BandToggle pressed={scl} dense={dense} onClick={() => setScl((value) => !value)}>
+          {t("SCL")}
+        </BandToggle>
+      </span>
     </>
   );
 }

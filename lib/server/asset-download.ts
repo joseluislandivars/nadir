@@ -59,7 +59,8 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
               : source === "sentinel-1"
                 ? await clipSentinel1Area(item, bbox, request.signal)
                 : await clipCog(href, bbox, request.signal);
-      const filename = attachmentFilename(item, href, "image/tiff").replace(/(\.[^.]+)?$/, "-area.tif");
+      const extra = source === "sentinel-2" && product === "reflectance" ? `${edges ? "-edges" : ""}${scl ? "-scl" : ""}` : "";
+      const filename = attachmentFilename(item, href, "image/tiff").replace(/(\.[^.]+)?$/, `${extra}-area.tif`);
       return fileResponse(new Uint8Array(buffer), filename, request.method);
     }
     if (request.method === "HEAD") {

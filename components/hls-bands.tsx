@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useT } from "@/components/locale";
+import { BandToggle } from "@/components/band-toggle";
 import { PreparedDownload } from "@/components/prepared-download";
 import { emptyHlsExtras, hlsHref, hlsKind, type HlsExtras } from "@/lib/hls";
 
@@ -42,10 +43,11 @@ export function HlsBands({
         ];
   return (
     <>
+      <span className={dense ? "text-[11px] text-muted" : "text-[13px] text-muted"}>{t("Include:")}</span>
       {options.map((option) => (
-        <button key={option.key} type="button" aria-pressed={extras[option.key]} className={link} onClick={() => toggle(option.key)}>
+        <BandToggle key={option.key} pressed={extras[option.key]} dense={dense} onClick={() => toggle(option.key)}>
           {t(option.label)}
-        </button>
+        </BandToggle>
       ))}
       {area ? (
         <PreparedDownload className={link} href={area}>
