@@ -98,6 +98,11 @@ export function landsatAreaBands(): ClipBand[] {
   ];
 }
 
+/** Full-scene Landsat uses the same stack as the area clip. */
+export function landsatFullSceneBands(): ClipBand[] {
+  return landsatAreaBands();
+}
+
 function hls(asset: string, description: string, color: ColorName): ClipBand {
   return { asset, description, color, resample: "bilinear", scale: 0.0001, offset: 0 };
 }

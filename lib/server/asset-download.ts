@@ -7,7 +7,7 @@ import { renderNdviDownload } from "@/lib/server/ndvi";
 import { AreaError } from "@/lib/geo";
 import { hlsExtrasFromParams, isHlsReflectanceAsset } from "@/lib/hls";
 import { clipCog } from "@/lib/server/clip-cog";
-import { clipLandsatArea, clipReflectance, clipSentinel1Area, streamReflectance } from "@/lib/server/clip-area";
+import { clipLandsatArea, clipReflectance, clipSentinel1Area, streamLandsat, streamReflectance } from "@/lib/server/clip-area";
 import { renderHls } from "@/lib/server/hls-scene";
 import { allow, clientKey, jsonError } from "@/lib/server/runtime";
 import { resolveDownloadTarget } from "@/lib/server/search";
@@ -36,6 +36,10 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
       return fileResponse(Buffer.from(bytes), filename, request.method);
     }
     if (source === "sentinel-1" && !clip) return jsonError("That download is not available.", 502);
+    if (source === "landsat" && !clip) {
+      const rendered = await streamLandsat(item, request.signal);
+      return streamResponse(rendered.stream, rendered.filename, rendered.byteLength, request.method);
+    }
     if (source === "hls") {
       const part = url.searchParams.get("part");
       const assetKey = asset.toLowerCase();

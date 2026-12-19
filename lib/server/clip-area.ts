@@ -1,7 +1,7 @@
 import "server-only";
 
 import proj4 from "proj4";
-import { boaOffset, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, hlsAreaBands, landsatAreaBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
+import { boaOffset, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, hlsAreaBands, landsatAreaBands, landsatFullSceneBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
 import { bilinear, fitAffine, invertAffine, projectedGrid, utmEpsg, type Gcp } from "@/lib/gcp";
 import { encodeSamples, planStripedGeoTiff, writeGeoTiff, type BandSpec, type SampleKind } from "@/lib/geotiff-write";
 import { AreaError } from "@/lib/geo";
@@ -29,9 +29,30 @@ export async function streamReflectance(
   const properties = await itemProperties("sentinel-2", item, signal);
   const offset = boaOffset(typeof properties["s2:processing_baseline"] === "string" || typeof properties["s2:processing_baseline"] === "number" ? String(properties["s2:processing_baseline"]) : undefined);
   const bands = s2ReflectanceBands(edges, scl, offset);
+  const extra = `${edges ? "-edges" : ""}${scl ? "-scl" : ""}`;
+  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
+  return streamBandStack("sentinel-2", item, bands, signal, { nodata: 0, preferPlan: true, filename: `${stem}-reflectance${extra}.tif` });
+}
+
+/** Full Landsat stack, same bands and order as the area clip, streamed so the scene does not have to fit in memory. */
+export async function streamLandsat(
+  item: string,
+  signal?: AbortSignal,
+): Promise<{ stream: ReadableStream<Uint8Array>; byteLength: number; filename: string }> {
+  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
+  return streamBandStack("landsat", item, landsatFullSceneBands(), signal, { nodata: 0, preferPlan: false, filename: `${stem}-stack.tif` });
+}
+
+async function streamBandStack(
+  source: string,
+  item: string,
+  bands: ClipBand[],
+  signal: AbortSignal | undefined,
+  options: { nodata: number; preferPlan: boolean; filename: string },
+): Promise<{ stream: ReadableStream<Uint8Array>; byteLength: number; filename: string }> {
   const opened: { band: ClipBand; image: GeoTIFFImage }[] = [];
   for (const band of bands) {
-    const href = await signedAsset("sentinel-2", item, band.asset, signal);
+    const href = await signedAsset(source, item, band.asset, signal);
     if (!href) throw new AreaError("That download is not available.");
     opened.push({ band, image: await openCog(href, signal) });
   }
@@ -40,12 +61,16 @@ export async function streamReflectance(
   const kinds = opened.map((entry) => kindOf(entry.image, []));
   const kind = widest(kinds);
   const rowsPerStrip = 64;
-  const specs: BandSpec[] = opened.map((entry) => ({
-    description: entry.band.description,
-    color: entry.band.color,
-    scale: entry.band.scale,
-    offset: entry.band.offset,
-  }));
+  const specs: BandSpec[] = [];
+  for (const entry of opened) {
+    const facts = await gdalFacts(entry.image);
+    specs.push({
+      description: entry.band.description,
+      color: entry.band.color,
+      scale: options.preferPlan ? entry.band.scale : (facts.scale ?? entry.band.scale),
+      offset: options.preferPlan ? entry.band.offset : (facts.offset ?? entry.band.offset),
+    });
+  }
   const plan = planStripedGeoTiff({
     width: grid.width,
     height: grid.height,
@@ -56,12 +81,10 @@ export async function streamReflectance(
     pixelX: grid.pixelX,
     pixelY: grid.pixelY,
     epsg: grid.epsg,
-    nodata: 0,
+    nodata: options.nodata,
     bands: specs,
     rowsPerStrip,
   });
-  const extra = `${edges ? "-edges" : ""}${scl ? "-scl" : ""}`;
-  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
@@ -84,7 +107,7 @@ export async function streamReflectance(
       }
     },
   });
-  return { stream, byteLength: plan.totalBytes, filename: `${stem}-reflectance${extra}.tif` };
+  return { stream, byteLength: plan.totalBytes, filename: options.filename };
 }
 
 function fullGrid(image: GeoTIFFImage): { width: number; height: number; originX: number; originY: number; pixelX: number; pixelY: number; epsg: number } {
