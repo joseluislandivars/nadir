@@ -33,9 +33,24 @@ Copernicus Data Space, USGS EarthExplorer, PlanetScope, SkySat, commercial Maxar
 
 [Explore all field tools](https://joseluislandivars.github.io/field-tools/)
 
+## 4× upscale
+
+![Side-by-side comparison of native 10 m Sentinel-2 imagery and 4× upscaled 2.5 m output using SEN2SR.](docs/images/upscale-comparison.png)
+
+The optional **4× upscale** downloads a GeoTIFF of the selected area with pixels four times finer on each side. It is available for Sentinel-2, Landsat, and HLS. The finer pixels are model estimates, so check them against the original before using them for measurement.
+
+| Source | Resolution | Output bands | Area limit | Model |
+| --- | --- | --- | --- | --- |
+| Sentinel-2 | 10 m → 2.5 m | 10 bands, B02–B12 (reflectance) | Up to 192 source pixels per side, about 1.9 km × 1.9 km | SEN2SR (`SEN2SRLite`) |
+| Landsat and HLS | 30 m → 7.5 m | RGB only (visual image, not reflectance) | Up to 96 source pixels per side, about 2.9 km × 2.9 km | Satlas Super-Resolution (`esrgan_1S2`) |
+
+The limits are set in [lib/upscale.ts](lib/upscale.ts). Nadir shows **Area too large for 4×** when the selected area is bigger than the limit.
+
 ## Credits
 
 Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
+
+The 4× upscale uses [SEN2SR](https://github.com/ESAOpenSR/SEN2SR) (`SEN2SRLite`) by **ESA OpenSR** for Sentinel-2 and [Satlas Super-Resolution](https://github.com/allenai/satlas-super-resolution) (`esrgan_1S2`) by the **Allen Institute for AI (Ai2)** for Landsat and HLS.
 
 [MIT license](LICENSE) for the software. Imagery retains each provider’s terms, including CC BY-NC 4.0 for Maxar Open Data. Basemaps come from Esri, EOX Sentinel-2 cloudless, and OpenFreeMap.
 
