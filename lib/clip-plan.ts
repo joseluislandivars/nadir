@@ -11,7 +11,8 @@ export type ClipBand = {
 };
 
 export const CLIP_MAX_EDGE = 2048;
-export const CLIP_MAX_BANDS = 12;
+/** HLS S30 with every optional reflectance band is 13. The byte cap still bounds the window. */
+export const CLIP_MAX_BANDS = 13;
 /** One interleaved output, counted as float32, plus the single band being copied. */
 export const CLIP_MAX_BYTES = 32 * 1024 * 1024;
 
@@ -20,6 +21,23 @@ export function clipWindowFits(width: number, height: number, bands: number): bo
   if (width < 2 || height < 2 || width > CLIP_MAX_EDGE || height > CLIP_MAX_EDGE) return false;
   if (bands < 1 || bands > CLIP_MAX_BANDS) return false;
   return width * height * bands * 4 <= CLIP_MAX_BYTES;
+}
+
+/** Shrink a window until it fits the edge and byte caps. Native size is kept when it already fits. */
+export function clipFitSize(width: number, height: number, bands: number): { width: number; height: number } | null {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 2 || height < 2) return null;
+  if (bands < 1 || bands > CLIP_MAX_BANDS) return null;
+  let nextWidth = Math.floor(width);
+  let nextHeight = Math.floor(height);
+  if (clipWindowFits(nextWidth, nextHeight, bands)) return { width: nextWidth, height: nextHeight };
+  const edgeScale = Math.min(1, CLIP_MAX_EDGE / nextWidth, CLIP_MAX_EDGE / nextHeight);
+  nextWidth = Math.max(2, Math.floor(nextWidth * edgeScale));
+  nextHeight = Math.max(2, Math.floor(nextHeight * edgeScale));
+  while ((nextWidth > 2 || nextHeight > 2) && !clipWindowFits(nextWidth, nextHeight, bands)) {
+    nextWidth = Math.max(2, Math.floor(nextWidth * 0.85));
+    nextHeight = Math.max(2, Math.floor(nextHeight * 0.85));
+  }
+  return clipWindowFits(nextWidth, nextHeight, bands) ? { width: nextWidth, height: nextHeight } : null;
 }
 
 /** BOA offset is −0.1 once the processing baseline reaches 04.00. */

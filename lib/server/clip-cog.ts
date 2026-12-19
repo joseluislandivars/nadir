@@ -2,7 +2,7 @@ import "server-only";
 
 import { fromUrl, type GeoTIFFImage } from "geotiff";
 import { writeGeoTiff, ensureGdalTags, type BandSpec, type SampleKind } from "@/lib/geotiff-write";
-import { clipWindowFits } from "@/lib/clip-plan";
+import { clipFitSize } from "@/lib/clip-plan";
 import { AreaError } from "@/lib/geo";
 import { isAllowedDownloadUrl } from "@/lib/download";
 import type { BBox } from "@/lib/types";
@@ -36,26 +36,28 @@ export async function clipCog(href: string, bbox: BBox, signal?: AbortSignal, ba
   const windowWidth = frame.right - frame.left;
   const windowHeight = frame.bottom - frame.top;
   const samples = Math.max(1, image.getSamplesPerPixel());
-  if (!clipWindowFits(windowWidth, windowHeight, samples)) throw new AreaError("That download is not available.");
+  const fit = clipFitSize(windowWidth, windowHeight, samples);
+  if (!fit) throw new AreaError("That download is not available.");
   const raster = await image.readRasters({
     window: [frame.left, frame.top, frame.right, frame.bottom],
+    ...(fit.width === windowWidth && fit.height === windowHeight ? {} : { width: fit.width, height: fit.height, resampleMethod: "bilinear" }),
     samples: Array.from({ length: samples }, (_, index) => index),
     interleave: true,
     fillValue: 0,
   });
   const values = raster instanceof Array ? null : raster;
-  if (!values || values.length !== windowWidth * windowHeight * samples) throw new AreaError("That download is not available.");
+  if (!values || values.length !== fit.width * fit.height * samples) throw new AreaError("That download is not available.");
   const facts = await gdalFacts(image);
   return writeGeoTiff({
     samples: values,
-    width: windowWidth,
-    height: windowHeight,
+    width: fit.width,
+    height: fit.height,
     channels: samples,
     kind: kindOf(image, values),
     originX: frame.originX,
     originY: frame.originY,
-    pixelX: frame.scaleX,
-    pixelY: frame.scaleY,
+    pixelX: frame.scaleX * (windowWidth / fit.width),
+    pixelY: frame.scaleY * (windowHeight / fit.height),
     epsg: frame.epsg,
     nodata: facts.nodata,
     gdalMetadata: facts.metadata,

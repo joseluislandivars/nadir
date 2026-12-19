@@ -42,6 +42,7 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
       const product = part === "fmask" || assetKey === "fmask" ? "fmask" : part === "thermal" ? "thermal" : clip || isHlsReflectanceAsset(asset) ? "stack" : null;
       if (product) {
         const rendered = await renderHls(item, clip ? bbox : null, hlsExtrasFromParams(url.searchParams), product, request.signal);
+        if (rendered.stream && rendered.byteLength != null) return streamResponse(rendered.stream, rendered.filename, rendered.byteLength, request.method);
         return fileResponse(new Uint8Array(rendered.bytes), rendered.filename, request.method);
       }
     }
@@ -84,6 +85,19 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
     const message = error instanceof AreaError || error instanceof DownloadError ? error.message : safeUpstreamError(error);
     return jsonError(message, status);
   }
+}
+
+function streamResponse(stream: ReadableStream<Uint8Array>, filename: string, byteLength: number, method: string): Response {
+  const headers = new Headers({
+    "Content-Type": "image/tiff",
+    "Content-Disposition": contentDisposition(filename),
+    "Content-Length": String(byteLength),
+    "x-nadir-bytes": String(byteLength),
+    "Cache-Control": "private, max-age=300",
+    "X-Content-Type-Options": "nosniff",
+  });
+  if (method === "HEAD") return new Response(null, { status: 200, headers });
+  return new Response(stream, { status: 200, headers });
 }
 
 function fileResponse(bytes: Uint8Array, filename: string, method: string): Response {

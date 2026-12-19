@@ -1,7 +1,7 @@
 import "server-only";
 
 import proj4 from "proj4";
-import { boaOffset, CLIP_MAX_EDGE, clipWindowFits, hlsAreaBands, landsatAreaBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
+import { boaOffset, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, hlsAreaBands, landsatAreaBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
 import { bilinear, fitAffine, invertAffine, projectedGrid, utmEpsg, type Gcp } from "@/lib/gcp";
 import { writeGeoTiff, type SampleKind } from "@/lib/geotiff-write";
 import { AreaError } from "@/lib/geo";
@@ -59,9 +59,12 @@ async function clipNamedBands(
     const bestArea = (best.frame.right - best.frame.left) * (best.frame.bottom - best.frame.top);
     return area > bestArea ? entry : best;
   });
-  const width = reference.frame.right - reference.frame.left;
-  const height = reference.frame.bottom - reference.frame.top;
-  if (!clipWindowFits(width, height, frames.length)) throw new AreaError("That download is not available.");
+  const nativeWidth = reference.frame.right - reference.frame.left;
+  const nativeHeight = reference.frame.bottom - reference.frame.top;
+  const fit = clipFitSize(nativeWidth, nativeHeight, frames.length);
+  if (!fit) throw new AreaError("That download is not available.");
+  const width = fit.width;
+  const height = fit.height;
   const kind = widest(frames.map((entry) => kindOf(entry.image, [])));
   const samples = allocSamples(width * height * frames.length, kind);
   const bandMeta: { scale?: number; offset?: number }[] = [];
@@ -95,8 +98,8 @@ async function clipNamedBands(
     kind,
     originX: reference.frame.originX,
     originY: reference.frame.originY,
-    pixelX: reference.frame.scaleX,
-    pixelY: reference.frame.scaleY,
+    pixelX: reference.frame.scaleX * (nativeWidth / width),
+    pixelY: reference.frame.scaleY * (nativeHeight / height),
     epsg: reference.frame.epsg,
     nodata,
     bands: frames.map((entry, index) => ({
@@ -155,8 +158,13 @@ function gridFor(bbox: BBox) {
     const point = forward(lnglat);
     return { x: point[0] ?? 0, y: point[1] ?? 0 };
   });
-  const grid = projectedGrid(corners, 10, MAX_EDGE);
-  if (!grid) throw new AreaError("That download is not available.");
+  let meters = 10;
+  let grid = projectedGrid(corners, meters, MAX_EDGE);
+  while (!grid && meters < 10_000) {
+    meters *= 2;
+    grid = projectedGrid(corners, meters, MAX_EDGE);
+  }
+  if (!grid || !clipWindowFits(grid.width, grid.height, 2)) throw new AreaError("That download is not available.");
   return { ...grid, epsg };
 }
 
@@ -190,11 +198,20 @@ async function warpHref(
   const right = clamp(Math.ceil(Math.max(...corners.map((corner) => corner.i))) + 2, left + 1, fullWidth);
   const top = clamp(Math.floor(Math.min(...corners.map((corner) => corner.j))) - 2, 0, fullHeight - 1);
   const bottom = clamp(Math.ceil(Math.max(...corners.map((corner) => corner.j))) + 2, top + 1, fullHeight);
-  if (right - left > MAX_EDGE || bottom - top > MAX_EDGE) throw new AreaError("That download is not available.");
-  const raster = await image.readRasters({ window: [left, top, right, bottom], samples: [0], interleave: false, fillValue: 0 });
+  const nativeWidth = right - left;
+  const nativeHeight = bottom - top;
+  const fit = clipFitSize(nativeWidth, nativeHeight, 1);
+  if (!fit) throw new AreaError("That download is not available.");
+  const raster = await image.readRasters({
+    window: [left, top, right, bottom],
+    ...(fit.width === nativeWidth && fit.height === nativeHeight ? {} : { width: fit.width, height: fit.height, resampleMethod: "bilinear" }),
+    samples: [0],
+    interleave: false,
+    fillValue: 0,
+  });
   const band = Array.isArray(raster) ? raster[0] : raster;
-  const windowWidth = right - left;
-  const windowHeight = bottom - top;
+  const windowWidth = fit.width;
+  const windowHeight = fit.height;
   if (!band || band.length !== windowWidth * windowHeight) throw new AreaError("That download is not available.");
   const out = new Float32Array(grid.width * grid.height);
   for (let row = 0; row < grid.height; row += 1) {
@@ -202,7 +219,9 @@ async function warpHref(
       const x = grid.originX + (col + 0.5) * grid.pixel;
       const y = grid.originY - (row + 0.5) * grid.pixel;
       const pixel = invertAffine(affine, x, y);
-      out[row * grid.width + col] = pixel ? bilinear(band, windowWidth, windowHeight, pixel.i - left, pixel.j - top, 0) : 0;
+      const sampleI = pixel ? ((pixel.i - left) * windowWidth) / nativeWidth : 0;
+      const sampleJ = pixel ? ((pixel.j - top) * windowHeight) / nativeHeight : 0;
+      out[row * grid.width + col] = pixel ? bilinear(band, windowWidth, windowHeight, sampleI, sampleJ, 0) : 0;
     }
   }
   return out;
