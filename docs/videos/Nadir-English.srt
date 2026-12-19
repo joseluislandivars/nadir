@@ -1,0 +1,39 @@
+1
+00:00:00,180 --> 00:00:02,456
+Need a clear satellite image of your field?
+
+2
+00:00:02,660 --> 00:00:05,960
+In Nadir, enter a place name
+or paste your coordinates.
+
+3
+00:00:06,100 --> 00:00:07,861
+Press Enter to search the area.
+
+4
+00:00:08,000 --> 00:00:10,520
+Here, I’ll choose July 2024
+
+5
+00:00:10,720 --> 00:00:12,804
+and limit cloud cover to 10%.
+
+6
+00:00:13,040 --> 00:00:16,212
+Click the info icon next to
+a Sentinel-2 image.
+
+7
+00:00:16,450 --> 00:00:18,235
+Check the date and resolution,
+
+8
+00:00:18,420 --> 00:00:21,130
+then choose Visual to download
+the color image.
+
+9
+00:00:21,500 --> 00:00:24,352
+Try Nadir for free.
+The link is in the post.

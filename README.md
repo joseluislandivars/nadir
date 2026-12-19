@@ -2,6 +2,8 @@
 
 [Open Nadir in your browser](https://nadir.apps.grok.bot) to find satellite and aerial imagery for a place or field. Search by name or latitude and longitude, draw a rectangle, or drop a GeoJSON, KML, KMZ, or zipped shapefile onto the map.
 
+[Watch the Nadir walkthrough](https://raw.githubusercontent.com/joseluislandivars/nadir/main/docs/videos/Nadir-English.mp4) (25 seconds, English) · [Captions](docs/videos/Nadir-English.srt)
+
 ## Try two searches
 
 | [Irrigated fields in Nebraska](https://nadir.apps.grok.bot/?lat=40.64000&lng=-99.59000&z=12.00&bbox=-99.69000%2C40.60500%2C-99.60000%2C40.67500&from=2024-07-01&to=2024-07-31&cloud=25) | [Mississippi River near Greenville](https://nadir.apps.grok.bot/?lat=33.34500&lng=-91.07000&z=12.10&bbox=-91.15000%2C33.31000%2C-91.08000%2C33.38000&from=2024-08-01&to=2024-08-10&cloud=10) |
