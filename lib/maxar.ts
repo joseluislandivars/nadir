@@ -126,10 +126,12 @@ export type MaxarCollection = {
 // Use these only to shortlist candidates. The item geometry is authoritative.
 export function nearLinks(collection: MaxarCollection, rel: "child" | "item", area: AreaGeometry) {
   const links = collection.links.filter(link => link.rel === rel);
-  const boxes = collection.extent.spatial.bbox.slice(1);
+  const raw = collection.extent.spatial.bbox;
+  // Event collections store the collection box first. Acquisition collections store one box per item.
+  const boxes = raw.length === links.length + 1 ? raw.slice(1) : raw.length === links.length ? raw : [];
   const [w, s, e, n] = geometryBBox(area);
   return links.flatMap((link, index) => {
-    const box = links.length === boxes.length ? boxes[index] : null;
+    const box = boxes.length === links.length ? boxes[index] : null;
     if (box && !geometriesIntersect(bboxPolygon(box), area)) return [];
     const distance = box ? Math.hypot(box[0] + box[2] - w - e, box[1] + box[3] - s - n) : 0;
     return [{ href: link.href, index, distance }];

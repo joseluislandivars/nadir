@@ -7,13 +7,14 @@ import { geometryBBox } from "@/lib/geo";
 import type { AreaGeometry } from "@/lib/types";
 import {
   SEN2_OUTPUT_INDEX,
-  UPSCALE_MAX_EDGE,
   UPSCALE_OVERLAP,
   UPSCALE_PAD,
   UPSCALE_SCALE,
   UPSCALE_MAX_RUNNING,
   UPSCALE_TILE,
   upscaleQueueAccepts,
+  aoiExceedsUpscale,
+  upscaleMaxEdge,
   addBoaOffset,
   blendUpscale,
   clampReflectanceFloor,
@@ -66,13 +67,16 @@ export async function runUpscale(
     if (signal?.aborted) return null;
     const inputs = await upscaleInputs(source, item, signal);
     if (!inputs) return null;
+    const maxEdge = upscaleMaxEdge(source);
+    if (geometry && source !== "sentinel-2" && aoiExceedsUpscale(geometryBBox(geometry), 30, maxEdge)) return null;
     const raster = await readAligned(
       inputs.files,
       geometry ? geometryBBox(geometry) : null,
-      UPSCALE_MAX_EDGE,
+      maxEdge,
       model.normalize,
       signal,
     );
+    if (raster && (raster.width > maxEdge || raster.height > maxEdge)) return null;
     if (!raster || raster.channels !== model.bands.length) return null;
     const boaAddOffset = model.id === "sen2sr" ? boaOffset((await itemProperties(source, item, signal))["s2:processing_baseline"]) : 0;
     addBoaOffset(raster.planar, boaAddOffset);

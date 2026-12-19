@@ -57,7 +57,7 @@ export async function searchMaxar(request: SearchRequest, signal?: AbortSignal) 
         const acquisition = await collection(url, signal);
         const day = acquisition.extent.temporal.interval[0]?.[0]?.slice(0, 10);
         if (day && (day < request.from || day > request.to)) return null;
-        for (const tile of nearLinks(acquisition, "item", request.geometry).slice(0, 3)) {
+        for (const tile of nearLinks(acquisition, "item", request.geometry).slice(0, 12)) {
           const result = await scene(event, url, tile.href, [event.id, child.index, tile.index].join(":"), signal);
           if (!result?.footprint || !result.acquiredAt) continue;
           const date = result.acquiredAt.slice(0, 10);

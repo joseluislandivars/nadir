@@ -31,7 +31,7 @@ import { requestDeviceLocation } from "@/lib/locate";
 import { WEATHER_DOWNLOADS, showWeatherButton } from "@/lib/era5";
 import { measureAfterContextMenu, measureAnchor, measureFeatures, measureLabel, type AreaUnit, type DistanceUnit, type LngLat, type MeasureMode } from "@/lib/measure";
 import { areaAttributes, geometryFile, measurementFeature, type ExportFeature } from "@/lib/geometry-export";
-import { aoiExceedsUpscale, upscaleRequestOpen } from "@/lib/upscale";
+import { aoiExceedsUpscale, upscaleMaxEdge, upscaleRequestOpen } from "@/lib/upscale";
 import { sceneSelectionFit, withStretchBBox } from "@/lib/tiles";
 import { readShare, writeShare } from "@/lib/share";
 import { withinCloudLimit } from "@/lib/view-results";
@@ -683,7 +683,7 @@ export function DiscoverApp() {
   }
 
   async function startUpscale(result: ImageryResult) {
-    if (aoiExceedsUpscale(geometryRef.current ? geometryBBox(geometryRef.current) : null, result.resolutionMeters)) {
+    if (aoiExceedsUpscale(geometryRef.current ? geometryBBox(geometryRef.current) : null, result.resolutionMeters, upscaleMaxEdge(result.sourceId))) {
       setUpscaleNote({ id: result.id, text: "Area too large for 4×. Draw a smaller area." });
       return;
     }
