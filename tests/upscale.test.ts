@@ -30,6 +30,8 @@ import {
   upscaleDescription,
   upscaleModelFor,
   aoiExceedsUpscale,
+  upscaleMaxEdge,
+  UPSCALE_SATLAS_MAX_EDGE,
   upscaleRequestOpen,
   windowAffine,
 } from "@/lib/upscale";
@@ -185,6 +187,11 @@ describe("upscale radiometry", () => {
     expect(upscaleRequestOpen(second.signal, first.signal)).toBe(false);
     expect(aoiExceedsUpscale([-97.2, 30.2, -97.0, 30.4], 10)).toBe(true);
     expect(aoiExceedsUpscale([-97.01, 30.2, -97.0, 30.21], 10)).toBe(false);
+    expect(upscaleMaxEdge("sentinel-2")).toBe(192);
+    expect(upscaleMaxEdge("hls")).toBe(UPSCALE_SATLAS_MAX_EDGE);
+    expect(upscaleMaxEdge("landsat")).toBe(UPSCALE_SATLAS_MAX_EDGE);
+    expect(aoiExceedsUpscale([-91.09, 33.34, -91.05, 33.38], 30, upscaleMaxEdge("hls"))).toBe(true);
+    expect(aoiExceedsUpscale([-91.072, 33.344, -91.068, 33.347], 30, upscaleMaxEdge("hls"))).toBe(false);
   });
 });
 

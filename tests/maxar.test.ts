@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { bboxPolygon } from "@/lib/geo";
-import { eventHref, type MaxarEvent } from "@/lib/maxar";
+import { eventHref, nearLinks, type MaxarEvent } from "@/lib/maxar";
 import { searchMaxar, maxarItem } from "@/lib/server/maxar";
 import { fetchJson } from "@/lib/server/runtime";
 import { translate } from "@/lib/i18n";
@@ -46,6 +46,20 @@ it("matches Manila to the correct acquisition and ARD tile, without an event-wid
     }
   }
 });
+it("shortlists item tiles when the collection stores one box per link", () => {
+  const area = bboxPolygon([-156.69, 20.86, -156.66, 20.89]);
+  const links = [
+    { rel: "item", href: "north.json" },
+    { rel: "item", href: "lahaina.json" },
+  ];
+  const north: [number, number, number, number] = [-156.70, 20.96, -156.64, 20.97];
+  const lahaina: [number, number, number, number] = [-156.70, 20.83, -156.58, 20.90];
+  const perItem = nearLinks({ links, extent: { spatial: { bbox: [north, lahaina] }, temporal: { interval: [] } } }, "item", area);
+  expect(perItem.map((link) => link.href)).toEqual(["lahaina.json"]);
+  const withCollectionBox = nearLinks({ links, extent: { spatial: { bbox: [lahaina, north, lahaina] }, temporal: { interval: [] } } }, "item", area);
+  expect(withCollectionBox.map((link) => link.href)).toEqual(["lahaina.json"]);
+});
+
 it("restricts Maxar links to the indexed provider event", () => {
   for (const href of ["https://example.org/a", "../other/file.tif", "//localhost/test"]) {
     expect(() => eventHref(event, event.collectionUrl, href)).toThrow();

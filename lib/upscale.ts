@@ -5,6 +5,12 @@ export const UPSCALE_TILE = 128;
 export const UPSCALE_OVERLAP = 16;
 /** Source pixels on a side. 192 keeps the run to four model tiles on CPU. */
 export const UPSCALE_MAX_EDGE = 192;
+/** Satlas on the host finishes one 128 px tile. 96 source pixels plus the 16 px pad stays inside that tile. */
+export const UPSCALE_SATLAS_MAX_EDGE = 96;
+
+export function upscaleMaxEdge(sourceId: string): number {
+  return sourceId === "hls" || sourceId === "landsat" ? UPSCALE_SATLAS_MAX_EDGE : UPSCALE_MAX_EDGE;
+}
 /** Source pixels of context around an AOI so the model is not sampled on a hard edge. */
 export const UPSCALE_PAD = 16;
 /** One model run at a time, with a short wait list. Further requests are turned away. */
