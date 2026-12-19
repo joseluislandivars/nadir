@@ -1,7 +1,3 @@
 SEN2SRLite (RGB, near-infrared, red edge, and SWIR, 4x) is CC0.
 ESAOpenSR and the TACO foundation. https://github.com/ESAOpenSR/SEN2SR
 Weights: https://huggingface.co/tacofoundation/SEN2SR
-
-Satlas Super-Resolution esrgan_1S2 is Apache-2.0, Allen Institute for AI.
-https://github.com/allenai/satlas-super-resolution
-The ONNX file stores those weights in float16 and casts them back to float32 to run.

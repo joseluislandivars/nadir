@@ -1,15 +1,10 @@
-import { VISUAL_NOTE } from "@/lib/visual";
-
 export const UPSCALE_SCALE = 4;
 export const UPSCALE_TILE = 128;
 export const UPSCALE_OVERLAP = 16;
 /** Source pixels on a side. 192 keeps the run to four model tiles on CPU. */
 export const UPSCALE_MAX_EDGE = 192;
-/** Satlas on the host finishes one 128 px tile. 96 source pixels plus the 16 px pad stays inside that tile. */
-export const UPSCALE_SATLAS_MAX_EDGE = 96;
-
 export function upscaleMaxEdge(sourceId: string): number {
-  return sourceId === "hls" || sourceId === "landsat" ? UPSCALE_SATLAS_MAX_EDGE : UPSCALE_MAX_EDGE;
+  return sourceId === "sentinel-2" ? UPSCALE_MAX_EDGE : 0;
 }
 /** Source pixels of context around an AOI so the model is not sampled on a hard edge. */
 export const UPSCALE_PAD = 16;
@@ -20,7 +15,7 @@ export const UPSCALE_MAX_WAITING = 2;
 export function upscaleQueueAccepts(running: number, waiting: number): boolean {
   return running < UPSCALE_MAX_RUNNING || waiting < UPSCALE_MAX_WAITING;
 }
-export const UPSCALE_SOURCE_IDS = new Set(["sentinel-2", "hls", "landsat"]);
+export const UPSCALE_SOURCE_IDS = new Set(["sentinel-2"]);
 /** SEN2SR input order is B2, B3, B4, B5, B6, B7, B8, B8A, B11, B12. Output is B4, B3, B2, B8, then the rest. */
 export const SEN2_OUTPUT_INDEX = [2, 1, 0, 6, 3, 4, 5, 7, 8, 9] as const;
 
@@ -37,7 +32,7 @@ export function aoiExceedsUpscale(bbox: [number, number, number, number] | null,
 export type UpscaleNormalize = "unit" | "landsat" | "byte";
 
 export type UpscaleModel = {
-  id: "sen2sr" | "satlas";
+  id: "sen2sr";
   name: string;
   version: string;
   creditUrl: string;
@@ -68,24 +63,11 @@ const SEN2SR: UpscaleModel = {
   normalize: "unit",
 };
 
-const SATLAS: UpscaleModel = {
-  id: "satlas",
-  name: "Satlas Super-Resolution",
-  version: "esrgan_1S2",
-  creditUrl: "https://github.com/allenai/satlas-super-resolution",
-  bands: ["red", "green", "blue"],
-  normalize: "unit",
-};
-
 /** Sentinel-2 order expected by SEN2SRLite: B02 through B12, including red edge and SWIR. */
 export const SEN2_UPSCALE_ASSETS = ["blue", "green", "red", "rededge1", "rededge2", "rededge3", "nir", "nir08", "swir16", "swir22"] as const;
-export const HLS_UPSCALE_ASSETS = ["B04", "B03", "B02"] as const;
-export const LANDSAT_UPSCALE_ASSETS = ["red", "green", "blue"] as const;
 
 export function upscaleModelFor(sourceId: string): UpscaleModel | null {
   if (sourceId === "sentinel-2") return SEN2SR;
-  if (sourceId === "hls") return SATLAS;
-  if (sourceId === "landsat") return { ...SATLAS, normalize: "landsat" };
   return null;
 }
 
@@ -95,9 +77,8 @@ export function upscaleBandNames(model: UpscaleModel): string[] {
 }
 
 export function upscaleDescription(model: UpscaleModel, source: string, boaAddOffset = 0): string {
-  const note = model.id === "satlas" ? `;${VISUAL_NOTE}` : "";
   const offset = model.id === "sen2sr" ? `;boa_add_offset=${boaAddOffset}` : "";
-  return `model=${model.name};version=${model.version};scale=${UPSCALE_SCALE};source=${source};bands=${upscaleBandNames(model).join(",")}${offset}${note}`;
+  return `model=${model.name};version=${model.version};scale=${UPSCALE_SCALE};source=${source};bands=${upscaleBandNames(model).join(",")}${offset}`;
 }
 
 /** Sentinel-2 L2A BOA is DN * 0.0001 + BOA_ADD_OFFSET. Nodata stays 0. */
@@ -150,11 +131,6 @@ export function reorderPlanar(planar: Float32Array, width: number, height: numbe
   const out = new Float32Array(order.length * plane);
   order.forEach((source, target) => out.set(planar.subarray(source * plane, (source + 1) * plane), target * plane));
   return out;
-}
-
-/** Satlas emits a display stretch about 10× reflectance. Divide it back. */
-export function invertDisplayStretch(samples: Float32Array, factor = 10): void {
-  for (let index = 0; index < samples.length; index += 1) samples[index] = (samples[index] ?? 0) / factor;
 }
 
 export function upscaleCitation(model: UpscaleModel): string {
