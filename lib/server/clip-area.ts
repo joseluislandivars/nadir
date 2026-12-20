@@ -2,6 +2,7 @@ import "server-only";
 
 import proj4 from "proj4";
 import { boaOffset, CLIP_MAX_EDGE, clipFitSize, clipWindowFits, hlsAreaBands, landsatAreaBands, landsatFullSceneBands, s2ReflectanceBands, type ClipBand } from "@/lib/clip-plan";
+import { landsatReflectanceFilename, sentinel2ReflectanceFilename } from "@/lib/download";
 import { bilinear, fitAffine, invertAffine, projectedGrid, utmEpsg, type Gcp } from "@/lib/gcp";
 import { encodeSamples, planStripedGeoTiff, writeGeoTiff, type BandSpec, type SampleKind } from "@/lib/geotiff-write";
 import { AreaError } from "@/lib/geo";
@@ -29,9 +30,7 @@ export async function streamReflectance(
   const properties = await itemProperties("sentinel-2", item, signal);
   const offset = boaOffset(typeof properties["s2:processing_baseline"] === "string" || typeof properties["s2:processing_baseline"] === "number" ? String(properties["s2:processing_baseline"]) : undefined);
   const bands = s2ReflectanceBands(edges, scl, offset);
-  const extra = `${edges ? "-edges" : ""}${scl ? "-scl" : ""}`;
-  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
-  return streamBandStack("sentinel-2", item, bands, signal, { nodata: 0, preferPlan: true, filename: `${stem}-reflectance${extra}.tif` });
+  return streamBandStack("sentinel-2", item, bands, signal, { nodata: 0, preferPlan: true, filename: sentinel2ReflectanceFilename(item, edges, scl, false) });
 }
 
 /** Full Landsat stack, same bands and order as the area clip, streamed so the scene does not have to fit in memory. */
@@ -39,8 +38,7 @@ export async function streamLandsat(
   item: string,
   signal?: AbortSignal,
 ): Promise<{ stream: ReadableStream<Uint8Array>; byteLength: number; filename: string }> {
-  const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
-  return streamBandStack("landsat", item, landsatFullSceneBands(), signal, { nodata: 0, preferPlan: false, filename: `${stem}-stack.tif` });
+  return streamBandStack("landsat", item, landsatFullSceneBands(), signal, { nodata: 0, preferPlan: false, filename: landsatReflectanceFilename(item, false) });
 }
 
 async function streamBandStack(

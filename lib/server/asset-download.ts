@@ -1,6 +1,6 @@
 import "server-only";
 
-import { DownloadError, attachmentFilename, attachmentHeaders, contentLengthHeader, downloadResponse, openAllowedDownload, probeContentLength, safeRangeHeader } from "@/lib/download";
+import { DownloadError, areaDownloadFilename, attachmentHeaders, contentLengthHeader, downloadResponse, fullDownloadFilename, openAllowedDownload, probeContentLength, safeRangeHeader } from "@/lib/download";
 import { CLIP_SOURCES, parseClipBBox } from "@/lib/downloads";
 import { NDVI_ENABLED, supportsNdvi } from "@/lib/ndvi";
 import { renderNdviDownload } from "@/lib/server/ndvi";
@@ -67,11 +67,10 @@ export async function handleAssetDownload(request: Request): Promise<Response> {
               : source === "sentinel-1"
                 ? await clipSentinel1Area(item, bbox, request.signal)
                 : await clipCog(href, bbox, request.signal);
-      const extra = source === "sentinel-2" && product === "reflectance" ? `${edges ? "-edges" : ""}${scl ? "-scl" : ""}` : "";
-      const filename = attachmentFilename(item, href, "image/tiff").replace(/(\.[^.]+)?$/, `${extra}-area.tif`);
+      const filename = areaDownloadFilename(source, item, href, product, edges, scl);
       return fileResponse(new Uint8Array(buffer), filename, request.method);
     }
-    const filename = attachmentFilename(item, href, null);
+    const filename = fullDownloadFilename(source, item, asset, href);
     if (request.method === "HEAD") {
       const length = await probeContentLength(href, request.signal);
       if (length == null) return jsonError("The provider did not return the file.", 502);

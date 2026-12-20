@@ -67,9 +67,54 @@ export function downloadPath(sourceId: string, itemId: string, assetId: string):
   return `/api/download?${params.toString()}`;
 }
 
+export function sceneFileStem(itemId: string, max = 120): string {
+  return itemId.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, max) || "scene";
+}
+
 export function attachmentFilename(itemId: string, href: string, contentType: string | null): string {
-  const stem = itemId.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 120) || "scene";
-  return `${stem}.${fileExtension(href, contentType)}`;
+  return `${sceneFileStem(itemId)}.${fileExtension(href, contentType)}`;
+}
+
+/** Sentinel-2 true-color visual, full scene or clipped area. */
+export function sentinel2VisualFilename(itemId: string, area: boolean): string {
+  return `${sceneFileStem(itemId)}-visual${area ? "-area" : ""}.tif`;
+}
+
+/** Sentinel-2 L2A reflectance stack, with optional red-edge and SCL bands. */
+export function sentinel2ReflectanceFilename(itemId: string, edges: boolean, scl: boolean, area: boolean): string {
+  const extra = `${edges ? "-edges" : ""}${scl ? "-scl" : ""}`;
+  return `${sceneFileStem(itemId, 80)}-reflectance${extra}${area ? "-area" : ""}.tif`;
+}
+
+/** Landsat surface-reflectance stack, full scene or clipped area. */
+export function landsatReflectanceFilename(itemId: string, area: boolean): string {
+  return `${sceneFileStem(itemId, 80)}-reflectance${area ? "-area" : ""}.tif`;
+}
+
+/** Sentinel-2 4× SEN2SR reflectance GeoTIFF. */
+export function upscaleFilename(itemId: string): string {
+  return `${sceneFileStem(itemId, 80)}-sen2sr-x4-reflectance.tif`;
+}
+
+/** Area clip names. NAIP, Copernicus DEM, and Sentinel-1 keep `<item>-area.tif`. */
+export function areaDownloadFilename(
+  source: string,
+  itemId: string,
+  href: string,
+  product: string | null,
+  edges: boolean,
+  scl: boolean,
+): string {
+  if (source === "sentinel-2" && product === "reflectance") return sentinel2ReflectanceFilename(itemId, edges, scl, true);
+  if (source === "sentinel-2") return sentinel2VisualFilename(itemId, true);
+  if (source === "landsat") return landsatReflectanceFilename(itemId, true);
+  return attachmentFilename(itemId, href, "image/tiff").replace(/(\.[^.]+)?$/, "-area.tif");
+}
+
+/** Full-file names. Sentinel-2 visual is `<scene>-visual.tif`; other catalogs keep `<item>.<ext>`. */
+export function fullDownloadFilename(source: string, itemId: string, asset: string, href: string): string {
+  if (source === "sentinel-2" && asset.toLowerCase() === "visual") return sentinel2VisualFilename(itemId, false);
+  return attachmentFilename(itemId, href, null);
 }
 
 export function contentDisposition(filename: string): string {

@@ -70,12 +70,20 @@ export function hlsBandToken(bands: readonly string[]): string {
     parts.push(end === index ? start : `${start}-${last}`);
     index = end + 1;
   }
-  return parts.join("_");
+  return parts.join("-");
 }
 
-export function hlsFilename(itemId: string, bands: readonly string[], area: boolean): string {
+export function hlsFilename(
+  itemId: string,
+  bands: readonly string[],
+  area: boolean,
+  product: "stack" | "fmask" | "thermal" = "stack",
+): string {
   const stem = itemId.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
-  return `${stem}_${hlsBandToken(bands)}${area ? "_area" : ""}.tif`;
+  const suffix = area ? "-area" : "";
+  if (product === "fmask") return `${stem}-fmask${suffix}.tif`;
+  if (product === "thermal") return `${stem}-thermal${suffix}.tif`;
+  return `${stem}-reflectance-${hlsBandToken(bands)}${suffix}.tif`;
 }
 
 export function hlsHref(base: string | null, extras: HlsExtras, part?: "fmask" | "thermal"): string | null {
