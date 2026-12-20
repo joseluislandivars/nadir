@@ -5,7 +5,18 @@ import { fromGeoJSONText, fromKmlText, parseAreaFile } from "@/lib/files";
 import { TRY_CITIES, pickTryCity } from "@/lib/cities";
 import { inRangeTotal, sceneInDateRange } from "@/lib/dates";
 import { areaChipLabel, defaultDateRange, formatAreaKm2, formatPointLabel, formatResolutionMeters } from "@/lib/format";
-import { attachmentFilename, contentDisposition, isAllowedDownloadUrl, openAllowedDownload } from "@/lib/download";
+import {
+  areaDownloadFilename,
+  attachmentFilename,
+  contentDisposition,
+  fullDownloadFilename,
+  isAllowedDownloadUrl,
+  landsatReflectanceFilename,
+  openAllowedDownload,
+  sentinel2ReflectanceFilename,
+  sentinel2VisualFilename,
+  upscaleFilename,
+} from "@/lib/download";
 import { CATALOGS } from "@/lib/catalog";
 import { AreaError, areaKm2, bboxPolygon, boxAround, coveragePercent, geometriesIntersect, geometryBBox, geometryContainsPoint, interpretQuery, pointSearchGeometry, validateAndCleanGeometry } from "@/lib/geo";
 import { eventToResult, eventsOverlapping, type MaxarEvent } from "@/lib/maxar";
@@ -800,11 +811,50 @@ describe("provider URLs", () => {
     expect(contentDisposition(attachmentFilename("tx_m_2709721_se_14_060_20241010", "https://naipeuwest.blob.core.windows.net/naip/example.tif", null))).toBe(
       'attachment; filename="tx_m_2709721_se_14_060_20241010.tif"',
     );
+    expect(fullDownloadFilename("naip", "tx_m_2709721_se_14_060_20241010", "image", "https://naipeuwest.blob.core.windows.net/naip/example.tif")).toBe(
+      "tx_m_2709721_se_14_060_20241010.tif",
+    );
+    expect(areaDownloadFilename("naip", "tx_m_2709721_se_14_060_20241010", "https://naipeuwest.blob.core.windows.net/naip/example.tif", null, false, false)).toBe(
+      "tx_m_2709721_se_14_060_20241010-area.tif",
+    );
+    expect(fullDownloadFilename("copernicus-dem", "Copernicus_DSM_COG_10_N37_00_W123_00_DEM", "data", "https://elevationeuwest.blob.core.windows.net/copernicus-dem/tile.tif")).toBe(
+      "Copernicus_DSM_COG_10_N37_00_W123_00_DEM.tif",
+    );
+    expect(
+      areaDownloadFilename("copernicus-dem", "Copernicus_DSM_COG_10_N37_00_W123_00_DEM", "https://elevationeuwest.blob.core.windows.net/copernicus-dem/tile.tif", null, false, false),
+    ).toBe("Copernicus_DSM_COG_10_N37_00_W123_00_DEM-area.tif");
+    expect(areaDownloadFilename("sentinel-1", "S1A_IW_GRDH_1SDV_20241010T120000_rtc", "https://sentinel1euwestrtc.blob.core.windows.net/rtc/vv.tif", null, false, false)).toBe(
+      "S1A_IW_GRDH_1SDV_20241010T120000_rtc-area.tif",
+    );
     const fetchMock = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://evil.example/steal.tif" } }));
     vi.stubGlobal("fetch", fetchMock);
     await expect(openAllowedDownload("https://sentinel-cogs.s3.us-west-2.amazonaws.com/a.tif", null)).rejects.toThrow(/redirect/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
+  });
+
+  it("names Sentinel-2, Landsat, and 4× downloads so the product is in the file", () => {
+    const scene = "S2A_T10SEG_20261111T185817_L2A";
+    expect(sentinel2VisualFilename(scene, false)).toBe(`${scene}-visual.tif`);
+    expect(sentinel2VisualFilename(scene, true)).toBe(`${scene}-visual-area.tif`);
+    expect(fullDownloadFilename("sentinel-2", scene, "visual", "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/example/TCI.tif")).toBe(`${scene}-visual.tif`);
+    expect(areaDownloadFilename("sentinel-2", scene, "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/example/TCI.tif", null, false, false)).toBe(
+      `${scene}-visual-area.tif`,
+    );
+    expect(sentinel2ReflectanceFilename(scene, false, false, false)).toBe(`${scene}-reflectance.tif`);
+    expect(sentinel2ReflectanceFilename(scene, true, true, false)).toBe(`${scene}-reflectance-edges-scl.tif`);
+    expect(sentinel2ReflectanceFilename(scene, false, false, true)).toBe(`${scene}-reflectance-area.tif`);
+    expect(areaDownloadFilename("sentinel-2", scene, "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/example/TCI.tif", "reflectance", true, false)).toBe(
+      `${scene}-reflectance-edges-area.tif`,
+    );
+    expect(areaDownloadFilename("sentinel-2", scene, "https://e84-earth-search-sentinel-data.s3.us-west-2.amazonaws.com/example/TCI.tif", "reflectance", false, true)).toBe(
+      `${scene}-reflectance-scl-area.tif`,
+    );
+    const landsat = "LC08_L2SP_044034_20240820_02_T1";
+    expect(landsatReflectanceFilename(landsat, false)).toBe(`${landsat}-reflectance.tif`);
+    expect(landsatReflectanceFilename(landsat, true)).toBe(`${landsat}-reflectance-area.tif`);
+    expect(areaDownloadFilename("landsat", landsat, "https://landsateuwest.blob.core.windows.net/landsat/red.tif", null, false, false)).toBe(`${landsat}-reflectance-area.tif`);
+    expect(upscaleFilename(scene)).toBe(`${scene}-sen2sr-x4-reflectance.tif`);
   });
 });
 

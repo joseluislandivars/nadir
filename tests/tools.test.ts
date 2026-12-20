@@ -158,7 +158,9 @@ describe("area downloads", () => {
     expect(needsFetchedDownload("/api/download?source=naip&item=ia&asset=image&clip=1&bbox=1,2,3,4")).toBe(true);
     expect(needsFetchedDownload("/api/download?source=aerial&item=abc&asset=original")).toBe(false);
     expect(needsFetchedDownload("https://maxar-opendata.s3.amazonaws.com/events/x-visual.tif")).toBe(false);
-    expect(downloadFilename('attachment; filename="scene-area.tif"')).toBe("scene-area.tif");
+    expect(downloadFilename('attachment; filename="scene-visual-area.tif"')).toBe("scene-visual-area.tif");
+    expect(downloadFilename('attachment; filename="scene-reflectance-area.tif"')).toBe("scene-reflectance-area.tif");
+    expect(downloadFilename('attachment; filename="scene-sen2sr-x4-reflectance.tif"')).toBe("scene-sen2sr-x4-reflectance.tif");
     expect(downloadFilename(null)).toBe("nadir-download.tif");
   });
 });

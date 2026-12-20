@@ -7,6 +7,7 @@ import { readCached, writeCached, type Timed } from "@/lib/bounded-cache";
 import { UPSCALE_BLOCKED_BYTES, UPSCALE_MODEL_FILES } from "@/lib/upscale-models";
 import { removePhaseGrid } from "@/lib/sen2-phase-grid";
 import { writeUpscaleGeotiff } from "@/lib/upscale-tiff";
+import { upscaleFilename } from "@/lib/download";
 import {
   UPSCALE_MAX_WAITING,
   UPSCALE_SCALE,
@@ -80,6 +81,7 @@ describe("upscale model choice", () => {
     expect(upscaleModelFor("sentinel-1")).toBeNull();
     expect(upscaleModelFor("copernicus-dem")).toBeNull();
     expect(upscaleModelFor("naip")).toBeNull();
+    expect(upscaleFilename("S2A_T10SEG_20261111T185817_L2A")).toBe("S2A_T10SEG_20261111T185817_L2A-sen2sr-x4-reflectance.tif");
   });
 });
 

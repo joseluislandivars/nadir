@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { landsatAreaBands, landsatFullSceneBands, s2ReflectanceBands } from "@/lib/clip-plan";
+import { landsatReflectanceFilename } from "@/lib/download";
 import { hlsStackBands, emptyHlsExtras } from "@/lib/hls";
 
 describe("Landsat stack bands", () => {
@@ -11,6 +12,8 @@ describe("Landsat stack bands", () => {
     expect(area.map((band) => band.asset)).toEqual(["red", "green", "blue", "nir08"]);
     expect(area.map((band) => band.description)).toEqual(["Red", "Green", "Blue", "NIR"]);
     expect(area).toHaveLength(4);
+    expect(landsatReflectanceFilename("LC08_L2SP_044034_20240820_02_T1", true)).toBe("LC08_L2SP_044034_20240820_02_T1-reflectance-area.tif");
+    expect(landsatReflectanceFilename("LC08_L2SP_044034_20240820_02_T1", false)).toBe("LC08_L2SP_044034_20240820_02_T1-reflectance.tif");
   });
 });
 
