@@ -1223,7 +1223,7 @@ export function DiscoverApp() {
               >
                 {searchKind === "point"
                   ? (placeLabel ?? t("Location"))
-                  : (placeLabel ? t(placeLabel) : t("Search area")) + " · " + formatFieldArea(areaKm2(geometry), locale)}
+                  : (<>{t("Field")}<span className="area-sep"> · </span>{formatFieldArea(areaKm2(geometry), locale)}</>)}
               </button>
               <span className="area-coords">
                 <span aria-hidden="true">·</span>

@@ -462,6 +462,34 @@ summary:focus-visible,
 
 @media (max-width: 767px) {
   .map-dock {
-    left: calc(max(8px, var(--safe-left)) + 148px);
+    left: max(12px, var(--safe-left));
+    bottom: calc(max(8px, var(--safe-bottom)) + 38px);
+    max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
   }
+
+  :has(> .map-root:is([data-pill="open"], [data-card="open"])) > .map-dock {
+    bottom: calc(var(--sheet-gap) + 52px + 38px);
+  }
+
+  :has(> .map-root[data-sheet="open"]) > .map-dock {
+    bottom: calc(var(--sheet-gap) + var(--sheet-h) + 8px + 38px);
+  }
+}
+
+/* Phones: tighten spacing and drop the separator dots so Save and Clear stay on one line. */
+@media (max-width: 420px) {
+  .area-pill { column-gap: 6px; padding: 0 8px; }
+  .area-coords { gap: 6px; }
+  .area-label .area-sep,
+  .area-coords > span[aria-hidden="true"] { display: none; }
+}
+
+@media (max-width: 349px) {
+  .area-pill,
+  .area-pill button { font-size: 13px; }
+}
+
+@media (max-width: 329px) {
+  .area-pill,
+  .area-pill button { font-size: 12px; }
 }
