@@ -17,6 +17,8 @@ export const PT: Record<string, string> = {
   Share: "Compartilhar",
   Distance: "Distância",
   Area: "Área",
+  Advanced: "Avançado",
+  Reflectance: "Reflectância",
   Point: "Ponto",
   Perimeter: "Perímetro",
   Clear: "Limpar",

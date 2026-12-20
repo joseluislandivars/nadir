@@ -224,11 +224,11 @@ export function ResultsPanel({
             <div className="mt-1.5 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5">
               <label className="min-w-0 text-xs text-muted">
                 {t("From")}
-                <input type="date" value={draftDates.from} max={draftDates.to} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, from: event.target.value }); }} className="mt-0.5 h-8 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-xs text-ink" />
+                <input type="date" value={draftDates.from} max={draftDates.to} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, from: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink" />
               </label>
               <label className="min-w-0 text-xs text-muted">
                 {t("To")}
-                <input type="date" value={draftDates.to} min={draftDates.from} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, to: event.target.value }); }} className="mt-0.5 h-8 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-xs text-ink" />
+                <input type="date" value={draftDates.to} min={draftDates.from} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, to: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink" />
               </label>
             </div>
             <label className={cn("mt-2 block text-xs tabular-nums text-muted", cloudOff && "pointer-events-none opacity-40")}>
@@ -248,7 +248,7 @@ export function ResultsPanel({
             <div className="mt-2 flex min-w-0 flex-wrap items-end gap-2">
               <label className="min-w-0 flex-1 text-xs text-muted">
                 {t("Sort")}
-                <select value={sort} onChange={(event) => onSort(event.target.value as ResultSort)} className="mt-0.5 h-8 w-full min-w-0 rounded-full border border-black/10 bg-white px-2 text-xs text-ink">
+                <select value={sort} onChange={(event) => onSort(event.target.value as ResultSort)} className="mt-0.5 h-10 w-full min-w-0 rounded-full border border-black/10 bg-white px-2 text-base md:text-[15px] text-ink">
                   <option value="newest">{t("Newest")}</option>
                   <option value="oldest">{t("Oldest")}</option>
                   <option value="sharpest">{t("Finest resolution")}</option>
@@ -333,7 +333,15 @@ export function ResultsPanel({
               ))}
             </div>
             <div className="mt-2 min-w-0">
-              {status === "loading" ? <Skeleton /> : null}
+              {status === "loading" ? (
+                <>
+                  <div role="status" className="text-xs text-muted">
+                    <span className="task-progress">{t("Searching catalogs…")}</span>
+                    <progress className="mt-1 block h-1.5 w-full accent-blue" aria-label={t("Searching catalogs…")} />
+                  </div>
+                  <Skeleton />
+                </>
+              ) : null}
               {status === "error" && error ? <p className="rounded-xl bg-[#fff4f2] px-3 py-2 text-sm text-[#9f2d20]">{t(error)}</p> : null}
               {status !== "loading" && !error && access !== "paid" && scenes.length === 0 ? (
                 <p className="rounded-xl bg-black/[0.04] px-3 py-3 text-sm text-muted">

@@ -1222,7 +1222,7 @@ export function DiscoverApp() {
                 onClick={() => setAoiShown(nextAoiShown("show"))}
               >
                 {searchKind === "point"
-                  ? (placeLabel ?? t("Location"))
+                  ? t("Location")
                   : (<>{t("Field")}<span className="area-sep"> · </span>{formatFieldArea(areaKm2(geometry), locale)}</>)}
               </button>
               <span className="area-coords">
