@@ -58,7 +58,7 @@ export function writeGeoTiff(options: GeoTiffOptions): ArrayBuffer {
   if (options.overviews !== false) {
     const current = levels[0]!;
     if (current.width >= 2 && current.height >= 2) {
-      const reduced = decimate(current.samples, current.width, current.height, options.channels, options.nodata);
+      const reduced = decimate(current.samples, current.width, current.height, options.channels, options.nodata, options.kind);
       levels.push({
         ...current,
         samples: reduced.samples,
@@ -131,7 +131,7 @@ export function planStripedGeoTiff(options: Omit<GeoTiffOptions, "samples" | "ov
     doubleField(33922, [0, 0, 0, options.originX, options.originY, 0]),
     shortField(34735, geoDirectory(options.epsg, options.citation)),
   ];
-  if (extra.length > 0) fields.push(byteField(338, extra));
+  if (extra.length > 0) fields.push(shortField(338, extra));
   if (options.description) fields.push(asciiField(270, options.description));
   if (options.citation) fields.push(asciiField(34737, options.citation));
   const metadata = metadataXml({ ...options, samples: [], skipStatistics: true });
@@ -189,7 +189,7 @@ export function planTiledGeoTiff(options: Omit<GeoTiffOptions, "samples" | "over
     doubleField(33922, [0, 0, 0, options.originX, options.originY, 0]),
     shortField(34735, geoDirectory(options.epsg, options.citation)),
   ];
-  if (extra.length > 0) fields.push(byteField(338, extra));
+  if (extra.length > 0) fields.push(shortField(338, extra));
   if (options.description) fields.push(asciiField(270, options.description));
   if (options.citation) fields.push(asciiField(34737, options.citation));
   const metadata = metadataXml({ ...options, samples: [], skipStatistics: true });
@@ -270,7 +270,7 @@ function planLevel(level: Level, options: GeoTiffOptions): Plan {
     shortField(34735, geoDirectory(options.epsg, options.citation)),
   ];
   if (level.overview) fields.push(longField(254, [1]));
-  if (extra.length > 0) fields.push(byteField(338, extra));
+  if (extra.length > 0) fields.push(shortField(338, extra));
   if (options.description) fields.push(asciiField(270, options.description));
   if (options.citation) fields.push(asciiField(34737, options.citation));
   const metadata = level.overview ? null : metadataXml(options);
@@ -343,10 +343,6 @@ function doubleField(tag: number, values: number[]): Field {
   const view = new DataView(data.buffer);
   values.forEach((value, index) => view.setFloat64(index * 8, value, true));
   return { tag, type: DOUBLE, data };
-}
-
-function byteField(tag: number, values: number[]): Field {
-  return { tag, type: BYTE, data: Uint8Array.from(values) };
 }
 
 function asciiField(tag: number, text: string): Field {
@@ -455,9 +451,8 @@ export function bandStatistics(
     let sumSq = 0;
     let min = Infinity;
     let max = -Infinity;
-    const base = channel * plane;
     for (let index = 0; index < plane; index += 1) {
-      const value = samples[base + index] ?? 0;
+      const value = samples[index * channels + channel] ?? 0;
       if (ignored(value, nodata)) continue;
       count += 1;
       sum += value;
@@ -484,12 +479,12 @@ function decimate(
   height: number,
   channels: number,
   nodata: number | "nan" | undefined,
+  kind: SampleKind,
 ): { samples: Float64Array; width: number; height: number } {
   const outWidth = Math.max(1, Math.floor(width / 2));
   const outHeight = Math.max(1, Math.floor(height / 2));
   const out = new Float64Array(channels * outWidth * outHeight);
-  const plane = width * height;
-  const outPlane = outWidth * outHeight;
+  const integer = kind !== "float32";
   for (let channel = 0; channel < channels; channel += 1) {
     for (let y = 0; y < outHeight; y += 1) {
       for (let x = 0; x < outWidth; x += 1) {
@@ -497,14 +492,15 @@ function decimate(
         let count = 0;
         for (let row = y * 2; row < Math.min(height, y * 2 + 2); row += 1) {
           for (let column = x * 2; column < Math.min(width, x * 2 + 2); column += 1) {
-            const value = samples[channel * plane + row * width + column] ?? 0;
+            const value = samples[(row * width + column) * channels + channel] ?? 0;
             if (ignored(value, nodata)) continue;
             sum += value;
             count += 1;
           }
         }
         const empty = nodata == null || nodata === "nan" ? 0 : nodata;
-        out[channel * outPlane + y * outWidth + x] = count > 0 ? sum / count : empty;
+        const averaged = count > 0 ? sum / count : empty;
+        out[(y * outWidth + x) * channels + channel] = integer && count > 0 ? Math.round(averaged) : averaged;
       }
     }
   }

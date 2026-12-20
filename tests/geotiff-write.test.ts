@@ -59,4 +59,96 @@ describe("geotiff writer", () => {
     expect(metadata.match(/linear gamma0/g)).toHaveLength(2);
     expect(image.getGDALNoData()).toBe(-32768);
   });
+
+  it("keeps 3-band overview pixels and statistics in pixel-interleaved order", async () => {
+    await expectMultiBandOverview([100, 200, 300], [
+      { description: "Red", color: "Red" },
+      { description: "Green", color: "Green" },
+      { description: "Blue", color: "Blue" },
+    ]);
+  });
+
+  it("keeps 4-band overview pixels and statistics in pixel-interleaved order", async () => {
+    await expectMultiBandOverview([100, 200, 300, 400], [
+      { description: "Red", color: "Red" },
+      { description: "Green", color: "Green" },
+      { description: "Blue", color: "Blue" },
+      { description: "NIR", color: "Undefined" },
+    ]);
+  });
 });
+
+async function expectMultiBandOverview(
+  bandValues: number[],
+  bands: { description: string; color: "Red" | "Green" | "Blue" | "Undefined" }[],
+) {
+  const width = 4;
+  const height = 4;
+  const channels = bandValues.length;
+  const samples = new Uint16Array(width * height * channels);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    for (let channel = 0; channel < channels; channel += 1) {
+      samples[pixel * channels + channel] = bandValues[channel] ?? 0;
+    }
+  }
+  const buffer = writeGeoTiff({
+    samples,
+    width,
+    height,
+    channels,
+    kind: "uint16",
+    originX: 500000,
+    originY: 4200000,
+    pixelX: 10,
+    pixelY: 10,
+    epsg: 32614,
+    bands,
+  });
+  const tiff = await fromArrayBuffer(buffer);
+  expect(await tiff.getImageCount()).toBe(2);
+  const full = await tiff.getImage(0);
+  const overview = await tiff.getImage(1);
+  expect(full.getWidth()).toBe(width);
+  expect(overview.getWidth()).toBe(2);
+  expect(overview.getHeight()).toBe(2);
+  if (channels > 3) {
+    expect(tagType(buffer, 338)).toBe(3);
+    expect(Array.from(full.fileDirectory.getValue(338) as ArrayLike<number>)).toEqual(Array.from({ length: channels - 3 }, () => 0));
+  }
+  await expectBandPixels(full, bandValues, width * height);
+  await expectBandPixels(overview, bandValues, 4);
+  const metadata = String(await full.fileDirectory.loadValue("GDAL_METADATA"));
+  for (let channel = 0; channel < channels; channel += 1) {
+    const expected = String(bandValues[channel]);
+    expect(statistic(metadata, "STATISTICS_MINIMUM", channel)).toBe(expected);
+    expect(statistic(metadata, "STATISTICS_MAXIMUM", channel)).toBe(expected);
+    expect(statistic(metadata, "STATISTICS_MEAN", channel)).toBe(expected);
+    expect(statistic(metadata, "STATISTICS_STDDEV", channel)).toBe("0");
+  }
+}
+
+async function expectBandPixels(image: Awaited<ReturnType<Awaited<ReturnType<typeof fromArrayBuffer>>["getImage"]>>, bandValues: number[], pixels: number) {
+  const raster = await image.readRasters({ interleave: true });
+  expect(raster.length).toBe(pixels * bandValues.length);
+  for (let pixel = 0; pixel < pixels; pixel += 1) {
+    for (let channel = 0; channel < bandValues.length; channel += 1) {
+      expect(Number(raster[pixel * bandValues.length + channel])).toBe(bandValues[channel]);
+    }
+  }
+}
+
+function statistic(metadata: string, name: string, sample: number): string {
+  const match = new RegExp(`<Item name="${name}" sample="${sample}"[^>]*>([^<]*)</Item>`).exec(metadata);
+  return match?.[1] ?? "";
+}
+
+function tagType(buffer: ArrayBuffer, tag: number): number | null {
+  const view = new DataView(buffer);
+  const ifd = view.getUint32(4, true);
+  const count = view.getUint16(ifd, true);
+  for (let index = 0; index < count; index += 1) {
+    const entry = ifd + 2 + index * 12;
+    if (view.getUint16(entry, true) === tag) return view.getUint16(entry + 2, true);
+  }
+  return null;
+}
