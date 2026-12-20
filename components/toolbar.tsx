@@ -76,7 +76,7 @@ export function Toolbar({
       </Group>
       <Group>
         <BasemapButton basemap={basemap} onBasemap={onBasemap} />
-        <Tool label={drawMode ? t("Cancel drawing") : t("Draw a search area")} pressed={drawMode} onClick={onToggleDraw}>
+        <Tool label={drawMode ? t("Cancel drawing") : t("Draw a field")} pressed={drawMode} onClick={onToggleDraw}>
           <Pentagon className="h-4 w-4" />
         </Tool>
         <Tool label={t("Measure")} pressed={measureOpen} onClick={onToggleMeasure}>

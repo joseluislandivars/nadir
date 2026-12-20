@@ -102,6 +102,7 @@ export const MapCanvas = forwardRef<MapHandle, {
   localeRef.current = locale;
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const scaleRef = useRef<maplibregl.ScaleControl | null>(null);
   const readyRef = useRef(false);
   const locationRef = useRef<[number, number] | null>(null);
   const locationLabelRef = useRef<string | null>(null);
@@ -222,7 +223,9 @@ export const MapCanvas = forwardRef<MapHandle, {
       attributionControl: false,
       maxZoom: 22,
     });
-    map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-left");
+    const scale = new maplibregl.ScaleControl({ maxWidth: 120, unit: localeRef.current === "en" ? "imperial" : "metric" });
+    scaleRef.current = scale;
+    map.addControl(scale, "bottom-left");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     map.on("load", () => {
       readyRef.current = true;
@@ -283,6 +286,7 @@ export const MapCanvas = forwardRef<MapHandle, {
     const button = mapRef.current?.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
     button?.setAttribute("aria-label", creditsLabel);
     button?.setAttribute("title", creditsLabel);
+    scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric");
   }, [creditsLabel]);
 
   useEffect(() => {

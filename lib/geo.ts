@@ -455,3 +455,57 @@ function countPositions(geometry: AreaGeometry): number {
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+
+type LngLatPair = [number, number];
+
+function ringCentroid(ring: readonly Position[]): { center: LngLatPair; weight: number } | null {
+  const points = ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1]
+    ? ring.slice(0, -1)
+    : ring;
+  if (points.length === 0) return null;
+  const average: LngLatPair = [
+    points.reduce((sum, point) => sum + point[0], 0) / points.length,
+    points.reduce((sum, point) => sum + point[1], 0) / points.length,
+  ];
+  if (points.length < 3) return { center: average, weight: 0 };
+  let twiceArea = 0;
+  let lng = 0;
+  let lat = 0;
+  for (let index = 0; index < points.length; index += 1) {
+    const current = points[index]!;
+    const next = points[(index + 1) % points.length]!;
+    const cross = current[0] * next[1] - next[0] * current[1];
+    twiceArea += cross;
+    lng += (current[0] + next[0]) * cross;
+    lat += (current[1] + next[1]) * cross;
+  }
+  if (Math.abs(twiceArea) < 1e-12) return { center: average, weight: 0 };
+  return { center: [lng / (3 * twiceArea), lat / (3 * twiceArea)], weight: Math.abs(twiceArea) / 2 };
+}
+
+/** Area-weighted center of the search area (outer rings), as [lon, lat]. */
+export function geometryCenter(geometry: AreaGeometry): LngLatPair {
+  const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates;
+  const parts = polygons.flatMap((polygon) => (polygon[0] ? [ringCentroid(polygon[0])] : [])).filter((part) => part != null);
+  if (parts.length === 0) return [0, 0];
+  const total = parts.reduce((sum, part) => sum + part.weight, 0);
+  if (total <= 0) {
+    return [
+      parts.reduce((sum, part) => sum + part.center[0], 0) / parts.length,
+      parts.reduce((sum, part) => sum + part.center[1], 0) / parts.length,
+    ];
+  }
+  return [
+    parts.reduce((sum, part) => sum + part.center[0] * part.weight, 0) / total,
+    parts.reduce((sum, part) => sum + part.center[1] * part.weight, 0) / total,
+  ];
+}
+
+/** "lat, lon" with 5 decimals and always a "." decimal point, so it pastes straight into maps and the search box. */
+export function formatCoordinates([lng, lat]: readonly [number, number]): string {
+  const fixed = (value: number) => {
+    const text = value.toFixed(5);
+    return text === "-0.00000" ? "0.00000" : text;
+  };
+  return fixed(lat) + ", " + fixed(lng);
+}

@@ -124,3 +124,14 @@ export function mediaTypeLabel(type: string | null): string | null {
   if (lower.includes("jp2")) return "JPEG 2000";
   return null;
 }
+
+const ACRES_PER_KM2 = 247.1053814671653;
+
+/** Search-area size in the bottom-left pill: acres in English, hectares in Spanish and Portuguese (same as FieldYield). */
+export function formatFieldArea(km2: number, locale: "en" | "es" | "pt" = "en"): string {
+  if (!Number.isFinite(km2) || km2 < 0) return "Not provided";
+  const metric = locale !== "en";
+  const value = metric ? km2 * 100 : km2 * ACRES_PER_KM2;
+  const digits = value >= 100 ? 0 : 1;
+  return formatGroupedNumber(value, digits, locale) + (metric ? " ha" : " acres");
+}

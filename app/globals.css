@@ -354,3 +354,114 @@ summary:focus-visible,
 }
 
 .map-root .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { height: 28px; display: flex; align-items: center; }
+
+/* Bottom-left dock: "Search this area" above the area pill, beside the scale bar (same placement as FieldYield). */
+.map-dock {
+  position: absolute;
+  z-index: 22;
+  left: calc(max(8px, var(--safe-left)) + 148px);
+  bottom: max(8px, var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  width: auto;
+  max-width: calc(100vw - 148px - 72px - var(--safe-left) - var(--safe-right));
+  pointer-events: none;
+}
+
+.map-dock > * {
+  pointer-events: auto;
+}
+
+.area-pill {
+  display: flex;
+  max-width: 100%;
+  min-height: 40px;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 0;
+  border-radius: 999px;
+  padding: 0 12px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.area-pill button {
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font-size: 14px;
+}
+
+.area-pill .area-label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink, #1d1d1f);
+  text-align: left;
+}
+
+.area-coords {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.area-pill .coords-copy {
+  color: var(--ink, #1d1d1f);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: pointer;
+}
+
+.area-pill .coords-copy:hover,
+.area-pill .coords-copy:focus-visible {
+  text-decoration: underline;
+}
+
+.coords-copied {
+  margin-left: -6px;
+  color: #6e6e73;
+  font-size: 12px;
+}
+
+.area-pill .area-save {
+  color: var(--blue, #0071e3);
+  font-weight: 500;
+}
+
+.area-pill .area-clear {
+  color: #6e6e73;
+}
+
+:has(> .map-root:is([data-pill="open"], [data-card="open"])) > .map-dock {
+  bottom: calc(var(--sheet-gap) + 52px);
+}
+
+:has(> .map-root[data-sheet="open"]) > .map-dock {
+  bottom: calc(var(--sheet-gap) + var(--sheet-h) + 8px);
+}
+
+@media (min-width: 768px) {
+  .map-dock {
+    max-width: calc(100vw - 472px - 1.5rem - 148px - 80px);
+  }
+
+  :has(> .map-root[data-sheet="open"]) > .map-dock {
+    bottom: max(8px, var(--safe-bottom));
+  }
+}
+
+@media (max-width: 767px) {
+  .map-dock {
+    left: calc(max(8px, var(--safe-left)) + 148px);
+  }
+}

@@ -128,7 +128,7 @@ async function fromZip(buffer: ArrayBuffer, forceKml: boolean): Promise<ParsedAr
     const parsed = polygonsFromUnknown(geojson);
     return {
       ...parsed,
-      warning: parsed.warning ?? "If the shapefile included a .prj, coordinates were reprojected to longitude and latitude when possible.",
+      warning: parsed.warning ?? null,
     };
   }
   if (kmlPath) {

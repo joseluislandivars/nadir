@@ -25,8 +25,8 @@ import { sceneAccountLink } from "@/lib/portals";
 import { assessDateRange, sceneInDateRange, uploadRejectionClearsOutline } from "@/lib/dates";
 import { areaFavoriteTitle, loadFavorites, sceneFavoriteTitle, storeFavorites } from "@/lib/favorites";
 import { parseAreaFile } from "@/lib/files";
-import { defaultDateRange, formatAreaKm2, formatPointLabel } from "@/lib/format";
-import { AreaError, aoiCacheKey, areaKm2, bboxPolygon, boxAround, centroid, geometryBBox, MAX_AREA_KM2, pointSearchGeometry, validateAndCleanGeometry } from "@/lib/geo";
+import { defaultDateRange, formatAreaKm2, formatFieldArea, formatPointLabel } from "@/lib/format";
+import { AreaError, aoiCacheKey, areaKm2, bboxPolygon, boxAround, centroid, formatCoordinates, geometryCenter, geometryBBox, MAX_AREA_KM2, pointSearchGeometry, validateAndCleanGeometry } from "@/lib/geo";
 import { requestDeviceLocation } from "@/lib/locate";
 import { WEATHER_DOWNLOADS, showWeatherButton } from "@/lib/era5";
 import { measureAfterContextMenu, measureAnchor, measureFeatures, measureLabel, type AreaUnit, type DistanceUnit, type LngLat, type MeasureMode } from "@/lib/measure";
@@ -116,6 +116,21 @@ export function DiscoverApp() {
   const [weatherReady, setWeatherReady] = useState({ nldas: false, era5: false });
   const [placeLabel, setPlaceLabel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [copiedCoordinates, setCopiedCoordinates] = useState(false);
+  const areaCoordinates = geometry ? formatCoordinates(geometryCenter(geometry)) : "";
+  useEffect(() => {
+    if (!copiedCoordinates) return;
+    const timer = window.setTimeout(() => setCopiedCoordinates(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copiedCoordinates]);
+  async function copyAreaCoordinates() {
+    try {
+      await navigator.clipboard.writeText(areaCoordinates);
+      setCopiedCoordinates(true);
+    } catch {
+      // Clipboard may be blocked; the coordinates stay selectable.
+    }
+  }
   const [results, setResults] = useState<ImageryResult[]>([]);
   const [sources, setSources] = useState<SourceStatus[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -1155,34 +1170,6 @@ export function DiscoverApp() {
             onShare={openShare}
           />
           {measureExport ? <FormatLinks feature={measureExport} /> : null}
-          <button
-            type="button"
-            className="glass pointer-events-auto inline-flex h-11 max-w-full items-center rounded-full px-4 text-sm font-medium leading-none"
-            disabled={!drawMode && status === "loading"}
-            onClick={drawMode ? () => setDrawMode(false) : searchView}
-          >
-            {drawMode ? t("Drag a rectangle, or click points and click the start to close. Esc cancels.") : status === "loading" ? t("Searching catalogs…") : viewTooBig ? t("Zoom in to search this view") : t("Search this area")}
-          </button>
-          {geometry ? (
-            <div className="glass pointer-events-auto flex max-w-full items-center gap-3 rounded-full px-3 text-sm leading-none">
-              <button
-                type="button"
-                className="inline-flex h-11 min-w-0 items-center truncate bg-transparent p-0 text-left text-sm leading-none"
-                onClick={() => setAoiShown(nextAoiShown("show"))}
-              >
-                {searchKind === "point" ? (placeLabel ?? t("Location")) : `${placeLabel ? t(placeLabel) : t("Search area")} · ${formatAreaKm2(areaKm2(geometry), locale)}`}
-              </button>
-              <button type="button" className="inline-flex h-11 shrink-0 items-center bg-transparent p-0 text-sm font-medium leading-none text-blue" onClick={saveArea}>{areaSaved ? t("Saved") : t("Save")}</button>
-              <button
-                type="button"
-                className="inline-flex h-11 shrink-0 items-center bg-transparent p-0 text-sm leading-none text-muted"
-                onClick={clearSearch}
-                aria-label={t("Clear area")}
-              >
-                {t("Clear")}
-              </button>
-            </div>
-          ) : null}
           {WEATHER_DOWNLOADS && weatherAt && showWeatherButton(weatherAt.lat, weatherAt.lon, weatherReady) ? (
             <button
               type="button"
@@ -1195,7 +1182,6 @@ export function DiscoverApp() {
             </button>
           ) : null}
           {drawnExport ? <FormatLinks feature={drawnExport} /> : null}
-          {notice ? <p className="glass pointer-events-auto rounded-2xl px-3 py-2 text-xs leading-5">{t(notice)}</p> : null}
           {status === "idle" && !panelOpen ? (
             <section className="idle-card glass pointer-events-auto w-full rounded-3xl p-4">
               <h1 className="text-[17px] font-semibold tracking-tight">{t("Find imagery for a place")}</h1>
@@ -1218,6 +1204,43 @@ export function DiscoverApp() {
               </div>
             </section>
           ) : null}
+        </div>
+        <div className="map-dock">
+          <button
+            type="button"
+            className="glass pointer-events-auto inline-flex h-11 max-w-full items-center rounded-full px-4 text-sm font-medium leading-none"
+            disabled={!drawMode && status === "loading"}
+            onClick={drawMode ? () => setDrawMode(false) : searchView}
+          >
+            {drawMode ? t("Drag a rectangle, or click points and click the start to close. Esc cancels.") : status === "loading" ? t("Searching catalogs…") : viewTooBig ? t("Zoom in to search this view") : t("Search this area")}
+          </button>
+          {geometry ? (
+            <div className="area-pill glass pointer-events-auto">
+              <button
+                type="button"
+                className="area-label"
+                onClick={() => setAoiShown(nextAoiShown("show"))}
+              >
+                {searchKind === "point"
+                  ? (placeLabel ?? t("Location"))
+                  : (placeLabel ? t(placeLabel) : t("Search area")) + " · " + formatFieldArea(areaKm2(geometry), locale)}
+              </button>
+              <span className="area-coords">
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  className="coords-copy"
+                  title={copiedCoordinates ? t("Copied") : t("Copy coordinates")}
+                  aria-label={(copiedCoordinates ? t("Copied") : t("Copy coordinates")) + ": " + areaCoordinates}
+                  onClick={() => void copyAreaCoordinates()}
+                >{areaCoordinates}</button>
+                {copiedCoordinates ? <span className="coords-copied" role="status">{t("Copied")}</span> : null}
+              </span>
+              <button type="button" className="area-save" onClick={saveArea}>{areaSaved ? t("Saved") : t("Save")}</button>
+              <button type="button" className="area-clear" onClick={clearSearch} aria-label={t("Clear area")}>{t("Clear")}</button>
+            </div>
+          ) : null}
+          {notice ? <p className="glass pointer-events-auto max-w-full rounded-2xl px-3 py-2 text-xs leading-5">{t(notice)}</p> : null}
         </div>
         {selected ? (
           <div className={`scene-card ${panelOpen ? "scene-card-panel hidden md:flex" : "flex"}`}>
