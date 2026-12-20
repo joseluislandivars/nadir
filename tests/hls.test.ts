@@ -40,7 +40,17 @@ describe("HLS bands", () => {
       "B12",
     ]);
     expect(hlsBandToken(["B02", "B03", "B04", "B05", "B06", "B07"])).toBe("B02-B07");
-    expect(hlsFilename("HLS.L30.T14RQS.2026001T170000.v2.0", ["B02", "B03", "B04", "B05", "B06", "B07"], true)).toContain("_B02-B07_area.tif");
+    expect(hlsBandToken(["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B09"])).toBe("B01-B07-B09");
+    expect(hlsFilename("HLS.L30.T14RQS.2026001T170000.v2.0", ["B02", "B03", "B04", "B05", "B06", "B07"], true)).toBe(
+      "HLS.L30.T14RQS.2026001T170000.v2.0-reflectance-B02-B07-area.tif",
+    );
+    expect(hlsFilename("HLS.L30.T14RQS.2026001T170000.v2.0", ["B01", "B02", "B03", "B04", "B05", "B06", "B07", "B09"], false)).toBe(
+      "HLS.L30.T14RQS.2026001T170000.v2.0-reflectance-B01-B07-B09.tif",
+    );
+    expect(hlsFilename("HLS.L30.T14RQS.2026001T170000.v2.0", ["B10", "B11"], true, "thermal")).toBe("HLS.L30.T14RQS.2026001T170000.v2.0-thermal-area.tif");
+    expect(hlsFilename("HLS.L30.T14RQS.2026001T170000.v2.0", ["B10", "B11"], false, "thermal")).toBe("HLS.L30.T14RQS.2026001T170000.v2.0-thermal.tif");
+    expect(hlsFilename("HLS.S30.T10SEG.2024169T184919.v2.0", ["Fmask"], true, "fmask")).toBe("HLS.S30.T10SEG.2024169T184919.v2.0-fmask-area.tif");
+    expect(hlsFilename("HLS.S30.T10SEG.2024169T184919.v2.0", ["Fmask"], false, "fmask")).toBe("HLS.S30.T10SEG.2024169T184919.v2.0-fmask.tif");
   });
 
   it("matches asset keys without caring about case", () => {

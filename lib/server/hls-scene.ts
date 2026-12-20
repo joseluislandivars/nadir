@@ -77,7 +77,7 @@ export async function renderHls(
     nodata: spec.nodata,
     bands,
   });
-  return { bytes: Buffer.from(bytes), filename: hlsFilename(item, names, true) };
+  return { bytes: Buffer.from(bytes), filename: hlsFilename(item, names, true, part) };
 }
 
 async function openHlsBands(item: string, names: string[], signal?: AbortSignal) {
@@ -143,7 +143,7 @@ async function streamFullHls(
       }
     },
   });
-  return { bytes: Buffer.alloc(0), filename: hlsFilename(item, names, false), stream, byteLength: plan.totalBytes };
+  return { bytes: Buffer.alloc(0), filename: hlsFilename(item, names, false, part), stream, byteLength: plan.totalBytes };
 }
 
 async function readBand(

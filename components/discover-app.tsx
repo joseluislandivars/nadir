@@ -715,7 +715,7 @@ export function DiscoverApp() {
       const link = document.createElement("a");
       const match = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "");
       link.href = url;
-      link.download = match?.[1] || "scene-x4.tif";
+      link.download = match?.[1] || "scene-sen2sr-x4-reflectance.tif";
       link.click();
       URL.revokeObjectURL(url);
     } catch (caught) {

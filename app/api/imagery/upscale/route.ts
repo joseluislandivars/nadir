@@ -1,6 +1,6 @@
 import { validateAndCleanGeometry } from "@/lib/geo";
 import { upscaleModelFor } from "@/lib/upscale";
-import { attachmentHeaders } from "@/lib/download";
+import { attachmentHeaders, upscaleFilename } from "@/lib/download";
 import { allow, clientKey, jsonError } from "@/lib/server/runtime";
 import { runUpscale, UpscaleBusyError } from "@/lib/server/upscale-job";
 import { isCatalogId, isSafeItemId } from "@/lib/urls";
@@ -23,8 +23,7 @@ export async function POST(request: Request) {
     const geometry = record.geometry == null ? null : validateAndCleanGeometry(record.geometry);
     const bytes = await runUpscale(source, item, geometry, model, request.signal);
     if (!bytes) return new Response(null, { status: 502 });
-    const stem = item.replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "scene";
-    const headers = attachmentHeaders(`${stem}-x4.tif`, bytes.byteLength);
+    const headers = attachmentHeaders(upscaleFilename(item), bytes.byteLength);
     headers.set("Cache-Control", "private, no-store");
     return new Response(bytes, { headers });
   } catch (error) {
