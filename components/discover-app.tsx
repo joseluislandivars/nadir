@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Download } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import type { MapFootprint, MapHandle } from "@/components/map/MapCanvas";
 import { previewFromResult } from "@/components/map/MapCanvas";
@@ -9,14 +10,15 @@ import { ResultsPanel } from "@/components/results-panel";
 import { SearchBar } from "@/components/search-bar";
 import { SourcesDialog } from "@/components/sources-dialog";
 import { Toolbar } from "@/components/toolbar";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDocumentLanguage, useFill, useLocale, useT } from "@/components/locale";
 import { shownAcquired } from "@/lib/i18n";
 import { NDVI_ENABLED, supportsNdvi } from "@/lib/ndvi";
 import { isCountNote, pageContinues, sourceCountNote } from "@/lib/search-page";
 import { Slider } from "@/components/ui/slider";
-import { nextAoiShown } from "@/lib/aoi-view";
+import { nextAoiShown, showsFieldBoundary } from "@/lib/aoi-view";
 import { AOI_CLEAR_SOURCES } from "@/lib/analysis";
 import { CATALOG_BY_ID, HANDOFF_IDS, SEARCHABLE_IDS } from "@/lib/catalog";
 import { pickTryCity, type TryCity } from "@/lib/cities";
@@ -26,13 +28,13 @@ import { assessDateRange, sceneInDateRange, uploadRejectionClearsOutline } from 
 import { areaFavoriteTitle, loadFavorites, sceneFavoriteTitle, storeFavorites } from "@/lib/favorites";
 import { parseAreaFile } from "@/lib/files";
 import { defaultDateRange, formatAreaKm2, formatFieldArea, formatPointLabel } from "@/lib/format";
-import { AreaError, aoiCacheKey, areaKm2, bboxPolygon, boxAround, centroid, formatCoordinates, geometryCenter, geometryBBox, MAX_AREA_KM2, pointSearchGeometry, validateAndCleanGeometry } from "@/lib/geo";
+import { AreaError, aoiCacheKey, areaKm2, bboxPolygon, centroid, formatCoordinates, geometryCenter, geometryBBox, isRectangle, MAX_AREA_KM2, pointSearchGeometry } from "@/lib/geo";
 import { requestDeviceLocation } from "@/lib/locate";
 import { WEATHER_DOWNLOADS, showWeatherButton } from "@/lib/era5";
 import { measureAfterContextMenu, measureAnchor, measureFeatures, measureLabel, type AreaUnit, type DistanceUnit, type LngLat, type MeasureMode } from "@/lib/measure";
 import { areaAttributes, geometryFile, measurementFeature, type ExportFeature } from "@/lib/geometry-export";
 import { aoiExceedsUpscale, upscaleMaxEdge, upscaleRequestOpen } from "@/lib/upscale";
-import { sceneSelectionFit, withStretchBBox } from "@/lib/tiles";
+import { sceneFrameZoom, withStretchBBox } from "@/lib/tiles";
 import { readShare, writeShare } from "@/lib/share";
 import { withinCloudLimit } from "@/lib/view-results";
 import type {
@@ -156,6 +158,9 @@ export function DiscoverApp() {
   const [basemap, setBasemap] = useState<BasemapId>(startup.basemap);
   const [drawMode, setDrawMode] = useState(false);
   const [aoiShown, setAoiShown] = useState(true);
+  const [fieldBoundary, setFieldBoundary] = useState(startup.share?.match === "polygon");
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const pendingPlaceSearch = useRef<string | null>(null);
   const [measureOpen, setMeasureOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState<MeasureMode>("distance");
   const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("m");
@@ -350,6 +355,7 @@ export function DiscoverApp() {
     if (share.point && share.geometry) {
       const [lng, lat] = share.point;
       rememberSearchKind(share.match === "polygon" ? "polygon" : "point", share.point);
+      setFieldBoundary(showsFieldBoundary("share", share.match));
       const label = formatPointLabel(lat, lng);
       setPlaceLabel(label);
       setGeometry(share.geometry);
@@ -363,6 +369,7 @@ export function DiscoverApp() {
       const lat = share.point?.[1] ?? share.lat;
       const geometry = pointSearchGeometry(lng, lat);
       rememberSearchKind("point", [lng, lat]);
+      setFieldBoundary(false);
       const label = formatPointLabel(lat, lng);
       setPlaceLabel(label);
       setGeometry(geometry);
@@ -372,6 +379,7 @@ export function DiscoverApp() {
       return;
     }
     rememberSearchKind(share.match === "polygon" ? "polygon" : "area", null);
+    setFieldBoundary(showsFieldBoundary("share", share.match));
     setGeometry(share.geometry);
     mapRef.current.fly(camera.lng, camera.lat, camera.zoom);
     void runSearch(share.geometry, share.item, false, camera);
@@ -490,11 +498,12 @@ export function DiscoverApp() {
     if (area) syncAddress(area, null);
   }
 
-  function applyArea(next: AreaGeometry, label: string | null, note: string | null, kind: SearchMatch = "area") {
+  function applyArea(next: AreaGeometry, label: string | null, note: string | null, kind: SearchMatch = "area", field = false) {
     const km2 = areaKm2(next);
     const searchKind = kind === "area" && km2 > 0 && km2 < 0.01 ? "polygon" : kind;
     mapRef.current?.hideLocation();
     rememberSearchKind(searchKind, null);
+    setFieldBoundary(field);
     setPlaceLabel(label);
     setNotice(note);
     setDrawMode(false);
@@ -504,33 +513,39 @@ export function DiscoverApp() {
   }
 
   function choosePlace(place: PlaceSuggestion) {
-    if (place.bbox) {
+    mapRef.current?.hideLocation();
+    rememberSearchKind("area", null);
+    setFieldBoundary(false);
+    setPlaceLabel(place.label);
+    setNotice(null);
+    setDrawMode(false);
+    setAoiShown(false);
+    pendingPlaceSearch.current = place.label;
+    if (place.bbox) mapRef.current?.fit(place.bbox, 14);
+    else mapRef.current?.fly(place.lng, place.lat, 12);
+    window.setTimeout(() => {
+      if (pendingPlaceSearch.current !== place.label) return;
+      const next = mapRef.current?.getView();
+      if (!next) return;
+      pendingPlaceSearch.current = null;
       try {
-        const geometry = bboxPolygon(place.bbox);
-        const km2 = areaKm2(geometry);
-        if (km2 > 0 && km2 <= MAX_AREA_KM2) {
-          applyArea(validateAndCleanGeometry(geometry), place.label, null, km2 < 0.01 ? "polygon" : "area");
+        const area = bboxPolygon(clampBounds(next.bounds));
+        if (areaKm2(area) > MAX_AREA_KM2) {
+          toast(t("Zoom in. Searches are limited to about 200 by 200 km."));
           return;
         }
-        applyArea(
-          boxAround(place.lng, place.lat, 8),
-          place.label,
-          km2 > MAX_AREA_KM2
-            ? `Showing an 8 km box around ${place.label}. The full place is too large to search at once.`
-            : `Showing an 8 km box around ${place.label}. The place boundary is too small to search on its own.`,
-        );
-        return;
-      } catch {
-        // Use a box around the point when the boundary cannot be searched.
+        void runSearch(area);
+      } catch (caught) {
+        toast.error(caught instanceof Error ? t(caught.message) : t("This view cannot be searched."));
       }
-    }
-    applyArea(boxAround(place.lng, place.lat, 8), place.label, `Showing an 8 km box around ${place.label}.`);
+    }, 800);
   }
 
   function searchPoint(lat: number, lng: number) {
     const geometry = pointSearchGeometry(lng, lat);
     const label = formatPointLabel(lat, lng);
     rememberSearchKind("point", [lng, lat]);
+    setFieldBoundary(false);
     setPlaceLabel(label);
     setNotice(null);
     setDrawMode(false);
@@ -547,7 +562,7 @@ export function DiscoverApp() {
   async function chooseFile(file: File) {
     try {
       const parsed = await parseAreaFile(file);
-      applyArea(parsed.geometry, parsed.name ?? file.name, parsed.warning, "polygon");
+      applyArea(parsed.geometry, parsed.name ?? file.name, parsed.warning, "polygon", true);
     } catch (caught) {
       const message = caught instanceof AreaError ? caught.message : "The file could not be read.";
       if (caught instanceof AreaError && uploadRejectionClearsOutline(message)) {
@@ -585,6 +600,9 @@ export function DiscoverApp() {
     setSources([]);
     setError(null);
     rememberSearchKind("area", null);
+    setFieldBoundary(false);
+    setHoveredId(null);
+    pendingPlaceSearch.current = null;
     setGeometry(null);
     setLocated(null);
     mapRef.current?.hideLocation();
@@ -621,9 +639,7 @@ export function DiscoverApp() {
     const result = results.find((item) => item.id === id);
     if (!result?.bbox) return;
     const latitude = (result.bbox[1] + result.bbox[3]) / 2;
-    const viewNow = mapRef.current?.getView();
-    const zoom = viewNow ? sceneSelectionFit(result.bbox, viewNow.bounds, result.resolutionMeters, latitude) : null;
-    if (zoom != null) mapRef.current?.fit(result.bbox, zoom);
+    mapRef.current?.fit(result.bbox, sceneFrameZoom(result.bbox, latitude));
   }
 
   function changeSort(value: ResultSort) {
@@ -783,7 +799,15 @@ export function DiscoverApp() {
         toast(t("Zoom in. Searches are limited to about 200 by 200 km."));
         return;
       }
-      applyArea(geometry, "Map view", null);
+      mapRef.current?.hideLocation();
+      rememberSearchKind("area", null);
+      setFieldBoundary(false);
+      setPlaceLabel("Map view");
+      setNotice(null);
+      setDrawMode(false);
+      setAoiShown(false);
+      mapRef.current?.frame(bounds);
+      void runSearch(geometry);
     } catch (caught) {
       toast.error(caught instanceof Error ? t(caught.message) : t("This view cannot be searched."));
     }
@@ -904,7 +928,9 @@ export function DiscoverApp() {
       const result = favorite.result;
       if (favorite.geometry) {
         setPlaceLabel(favorite.areaName ?? null);
-        rememberSearchKind("polygon", null);
+        const field = favorite.areaName === "Drawn area" || !isRectangle(favorite.geometry);
+        rememberSearchKind(field ? "polygon" : "area", null);
+        setFieldBoundary(field);
         mapRef.current?.fit(geometryBBox(favorite.geometry));
         void runSearch(favorite.geometry, result.id);
         return;
@@ -919,7 +945,14 @@ export function DiscoverApp() {
     if (favorite.geometry) {
       const title = favorite.title === "Saved area" || favorite.title.toLowerCase() === "area" ? null : favorite.title;
       setPlaceLabel(title);
-      rememberSearchKind(favorite.kind === "place" ? "area" : "polygon", null);
+      const field = title === "Drawn area" || favorite.kind !== "place" || !isRectangle(favorite.geometry);
+      rememberSearchKind(field ? "polygon" : "area", null);
+      setFieldBoundary(field);
+      if (!field && favorite.kind === "place") {
+        pendingPlaceSearch.current = title;
+        mapRef.current?.fit(geometryBBox(favorite.geometry));
+        return;
+      }
       mapRef.current?.fit(geometryBBox(favorite.geometry));
       void runSearch(favorite.geometry, null);
       return;
@@ -973,7 +1006,6 @@ export function DiscoverApp() {
     setMeasurePoints([]);
     setMeasureCursor(null);
     setMeasureFinished(false);
-    setMeasureOpen(false);
   }
 
   function openShare() {
@@ -1074,6 +1106,7 @@ export function DiscoverApp() {
       sourceId: result.sourceId,
       geometry: result.footprint as AreaGeometry,
       selected: result.id === selectedId,
+      hovered: result.id === hoveredId,
     }));
   const viewGeometry = bboxPolygon(clampBounds(view.bounds));
   const viewTooBig = safeArea(viewGeometry) > MAX_AREA_KM2;
@@ -1104,7 +1137,7 @@ export function DiscoverApp() {
           cardOpen={Boolean(selected && !panelOpen)}
           onDraw={(next) => {
             try {
-              applyArea(next, "Drawn area", null, "polygon");
+              applyArea(next, "Drawn area", null, "polygon", true);
             } catch (caught) {
               toast.error(caught instanceof Error ? t(caught.message) : t("That rectangle cannot be searched."));
               setDrawMode(false);
@@ -1115,7 +1148,7 @@ export function DiscoverApp() {
             mapReady.current = true;
             consumeShare();
           }}
-          showAoi={aoiShown}
+          showAoi={aoiShown && fieldBoundary}
           onHideAoi={() => setAoiShown(nextAoiShown("hide"))}
           measureActive={measureOpen}
           measureData={measureData}
@@ -1147,7 +1180,6 @@ export function DiscoverApp() {
             measureMode={measureMode}
             distanceUnit={distanceUnit}
             areaUnit={areaUnit}
-            measureReadout={measureText}
             onToggleMeasure={() => {
               setMeasureOpen((open) => !open);
               setDrawMode(false);
@@ -1160,7 +1192,6 @@ export function DiscoverApp() {
             }}
             onDistanceUnit={setDistanceUnit}
             onAreaUnit={setAreaUnit}
-            onMeasureClear={clearMeasure}
             onFile={(file) => void chooseFile(file)}
             onCoordinates={chooseCoordinate}
             onFavorites={() => {
@@ -1192,7 +1223,7 @@ export function DiscoverApp() {
                     type="button"
                     className="inline-flex h-11 items-center rounded-full bg-blue px-4 text-sm font-medium text-white"
                     onClick={() => {
-                      applyArea(boxAround(tryCity.lng, tryCity.lat, 8), tryCity.name, null);
+                      choosePlace({ id: tryCity.name, label: tryCity.name, detail: tryCity.name, lng: tryCity.lng, lat: tryCity.lat, bbox: null });
                     }}
                   >
                     {fill("Try {name}", { name: tryCity.name })}
@@ -1205,7 +1236,10 @@ export function DiscoverApp() {
             </section>
           ) : null}
         </div>
-        <div className="map-dock">
+        <div className="map-bottom">
+          <div className="map-bottom-scale" />
+          <div className="map-bottom-cluster">
+          <div className="map-dock">
           <button
             type="button"
             className="glass pointer-events-auto inline-flex h-11 max-w-full items-center rounded-full px-4 text-sm font-medium leading-none"
@@ -1216,17 +1250,19 @@ export function DiscoverApp() {
           </button>
           {geometry ? (
             <div className="area-pill glass pointer-events-auto">
+              {fieldBoundary || searchKind === "point" ? (
               <button
                 type="button"
                 className="area-label"
-                onClick={() => setAoiShown(nextAoiShown("show"))}
+                onClick={() => fieldBoundary ? setAoiShown(nextAoiShown("show")) : undefined}
               >
                 {searchKind === "point"
                   ? t("Location")
-                  : (<>{t("Field")}<span className="area-sep"> · </span>{formatFieldArea(areaKm2(geometry), locale)}</>)}
+                  : <>{t("Field")}{" · "}{formatFieldArea(areaKm2(geometry), locale)}</>}
               </button>
+              ) : null}
               <span className="area-coords">
-                <span aria-hidden="true">·</span>
+                {fieldBoundary || searchKind === "point" ? <span aria-hidden="true">·</span> : null}
                 <button
                   type="button"
                   className="coords-copy"
@@ -1241,7 +1277,7 @@ export function DiscoverApp() {
             </div>
           ) : null}
           {notice ? <p className="glass pointer-events-auto max-w-full rounded-2xl px-3 py-2 text-xs leading-5">{t(notice)}</p> : null}
-        </div>
+          </div>
         {selected ? (
           <div className={`scene-card ${panelOpen ? "scene-card-panel hidden md:flex" : "flex"}`}>
             <div className="glass pointer-events-auto w-full max-w-[22rem] rounded-xl px-2.5 py-1.5">
@@ -1291,6 +1327,14 @@ export function DiscoverApp() {
             </div>
           </div>
         ) : null}
+          {!panelOpen && results.length > 0 ? (
+            <button type="button" className="scene-pill glass text-sm font-medium" onClick={() => { setPanelMode("results"); setPanelOpen(true); }}>
+              {results.length === 1 ? t("1 scene") : fill("{n} scenes", { n: results.length })}
+            </button>
+          ) : null}
+          </div>
+          <div className="map-bottom-attrib" />
+        </div>
         {panelOpen ? (
           <div className="sheet-frame">
             <ResultsPanel
@@ -1313,6 +1357,8 @@ export function DiscoverApp() {
               center={portalView.center}
               zoom={view.zoom}
               geometry={geometry}
+              fieldBoundary={fieldBoundary}
+              onHover={setHoveredId}
               onClose={() => setPanelOpen(false)}
               onSelect={(id) => {
                 if (!id) {
@@ -1345,10 +1391,6 @@ export function DiscoverApp() {
               onUpscale={startUpscale}
             />
           </div>
-        ) : results.length > 0 ? (
-          <button type="button" className="scene-pill glass text-sm font-medium" onClick={() => { setPanelMode("results"); setPanelOpen(true); }}>
-            {results.length === 1 ? t("1 scene") : fill("{n} scenes", { n: results.length })}
-          </button>
         ) : null}
         <SourcesDialog open={sourcesOpen} onOpenChange={setSourcesOpen} />
         <Dialog open={shareOpen} onOpenChange={setShareOpen}>
@@ -1420,33 +1462,60 @@ function areaExport(geometry: AreaGeometry): ExportFeature {
 }
 
 function FormatLinks({ feature }: { feature: ExportFeature }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
   const links = [
     ["geojson", "GeoJSON"],
     ["kml", "KML"],
     ["shp", "Shapefile"],
   ] as const;
   return (
-    <div className="glass pointer-events-auto flex max-w-full items-center gap-3 rounded-full px-3 text-sm leading-none">
-      {links.map(([format, label]) => (
-        <button
-          key={format}
-          type="button"
-          className="inline-flex h-11 items-center bg-transparent p-0 text-sm font-medium leading-none text-blue"
-          onClick={() => {
-            void geometryFile(feature, format).then((file) => {
-              const url = URL.createObjectURL(file.blob);
-              const link = document.createElement("a");
-              link.href = url;
-              link.download = file.filename;
-              link.click();
-              URL.revokeObjectURL(url);
-            });
-          }}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip label={t("Export")}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={t("Export")}
+            className="glass pointer-events-auto grid h-10 w-10 place-items-center rounded-2xl text-ink hover:bg-black/5"
+          >
+            <Download className="h-4 w-4" />
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+      <PopoverContent
+        side="right"
+        align="start"
+        collisionPadding={16}
+        className="w-40"
+        onEscapeKeyDown={() => setOpen(false)}
+        onPointerDownOutside={() => setOpen(false)}
+        onInteractOutside={() => setOpen(false)}
+      >
+        <div className="grid" role="menu">
+          {links.map(([format, label]) => (
+            <button
+              key={format}
+              type="button"
+              role="menuitem"
+              className="rounded-lg px-2 py-1.5 text-left text-sm hover:bg-black/5"
+              onClick={() => {
+                setOpen(false);
+                void geometryFile(feature, format).then((file) => {
+                  const url = URL.createObjectURL(file.blob);
+                  const link = document.createElement("a");
+                  link.href = url;
+                  link.download = file.filename;
+                  link.click();
+                  URL.revokeObjectURL(url);
+                });
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 

@@ -21,6 +21,7 @@ export type MapFootprint = {
   sourceId: string;
   geometry: AreaGeometry;
   selected: boolean;
+  hovered?: boolean;
 };
 
 export type MapHandle = {
@@ -29,6 +30,7 @@ export type MapHandle = {
   showLocation: (lng: number, lat: number, label?: string) => void;
   hideLocation: () => void;
   fit: (bbox: BBox, maxZoom?: number) => void;
+  frame: (bbox: BBox) => void;
   fly: (lng: number, lat: number, zoom?: number) => void;
   getView: () => { center: [number, number]; zoom: number; bounds: BBox };
 };
@@ -154,7 +156,7 @@ export const MapCanvas = forwardRef<MapHandle, {
     }
     ensureBase(map);
     const overlay = overlayRef.current;
-    const shownFootprints = mapFootprints(overlay.footprints, overlay.showFootprints);
+    const shownFootprints = mapFootprints(overlay.footprints, overlay.showFootprints, overlay.preview != null);
     setGeoJSON(
       map,
       "footprints",
@@ -166,6 +168,7 @@ export const MapCanvas = forwardRef<MapHandle, {
               properties: {
                 color: catalogColor(footprint.sourceId),
                 selected: footprint.selected ? 1 : 0,
+                hovered: footprint.hovered ? 1 : 0,
               },
               geometry: footprint.geometry,
             })),
@@ -185,16 +188,21 @@ export const MapCanvas = forwardRef<MapHandle, {
           }
         : null,
     );
-    const visibility = shownFootprints.length > 0 ? "visible" : "none";
-    map.setLayoutProperty("footprints-fill", "visibility", visibility);
-    map.setLayoutProperty("footprints-line", "visibility", visibility);
+    map.setLayoutProperty("footprints-fill", "visibility", overlay.showFootprints && shownFootprints.length > 0 ? "visible" : "none");
+    map.setLayoutProperty("footprints-line", "visibility", overlay.showFootprints && shownFootprints.length > 0 ? "visible" : "none");
+    map.setLayoutProperty("footprints-hover", "visibility", shownFootprints.some((footprint) => footprint.hovered) ? "visible" : "none");
     applyPreview(map, overlay.preview, overlay.opacity);
+    dockMapControls(map);
   }, []);
 
   useImperativeHandle(ref, () => ({
     zoomIn: () => mapRef.current?.zoomIn(),
     zoomOut: () => mapRef.current?.zoomOut(),
     fit: (bbox, maxZoom) => fitBounds(mapRef.current, bbox, maxZoom),
+    frame: (bbox) => {
+      const map = mapRef.current;
+      fitBounds(map, bbox, map?.getZoom() ?? 15);
+    },
     fly: (lng, lat, zoom = 12) => {
       const map = mapRef.current;
       if (!map) return;
@@ -240,6 +248,7 @@ export const MapCanvas = forwardRef<MapHandle, {
         appliedBasemap.current = wanted;
         applyBasemap(map, wanted, finish);
       }
+      dockMapControls(map);
     });
     map.on("moveend", () => onViewRef.current(readView(map)));
     const tileRetries = new Map<string, number>();
@@ -283,7 +292,8 @@ export const MapCanvas = forwardRef<MapHandle, {
 
   const creditsLabel = translate(locale, "Map credits");
   useEffect(() => {
-    const button = mapRef.current?.getContainer().querySelector(".maplibregl-ctrl-attrib-button");
+    const root = mapRef.current?.getContainer().closest("main") ?? mapRef.current?.getContainer();
+    const button = root?.querySelector(".maplibregl-ctrl-attrib-button");
     button?.setAttribute("aria-label", creditsLabel);
     button?.setAttribute("title", creditsLabel);
     scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric");
@@ -478,6 +488,8 @@ export const MapCanvas = forwardRef<MapHandle, {
       target.getCanvas().style.cursor = "crosshair";
       const click = (event: maplibregl.MapMouseEvent) => {
         if (event.originalEvent.button !== 0 || event.originalEvent.detail > 1) return;
+        const hit = event.originalEvent.target;
+        if (hit instanceof Element && hit.closest(".measure-readout")) return;
         onMeasurePointRef.current(event.lngLat.lng, event.lngLat.lat);
       };
       const move = (event: maplibregl.MapMouseEvent) => onMeasureCursorRef.current(event.lngLat.lng, event.lngLat.lat);
@@ -527,7 +539,19 @@ function ensureBase(map: maplibregl.Map) {
       source: "footprints",
       paint: {
         "line-color": ["get", "color"],
-        "line-width": ["case", ["==", ["get", "selected"], 1], 2.75, 1.25],
+        "line-width": 1.25,
+      },
+    });
+    map.addLayer({
+      id: "footprints-hover",
+      type: "line",
+      source: "footprints",
+      filter: ["==", ["get", "hovered"], 1],
+      paint: {
+        "line-color": "#0071e3",
+        "line-width": 1.5,
+        "line-opacity": 0.75,
+        "line-dasharray": [1.4, 1],
       },
     });
   }
@@ -662,19 +686,30 @@ function placeMeasureLabel(
     const text = document.createElement("span");
     const keepTextSelectable = (event: Event) => {
       event.stopPropagation();
+      map.dragPan.disable();
+    };
+    const restorePan = () => {
+      map.dragPan.enable();
     };
     for (const type of ["mousedown", "dragstart", "pointerdown", "touchstart"]) {
       text.addEventListener(type, keepTextSelectable);
     }
+    window.addEventListener("pointerup", restorePan);
+    window.addEventListener("pointercancel", restorePan);
+    window.addEventListener("mouseup", restorePan);
+    window.addEventListener("touchend", restorePan);
+    window.addEventListener("blur", restorePan);
     const close = document.createElement("button");
     close.type = "button";
     close.className = "measure-clear";
     close.textContent = "×";
-    close.addEventListener("click", (event) => {
+    const clearMeasurement = (event: Event) => {
       event.preventDefault();
       event.stopPropagation();
       onClear();
-    });
+    };
+    close.addEventListener("pointerdown", clearMeasurement);
+    close.addEventListener("click", clearMeasurement);
     caption.append(text, close);
     element.appendChild(caption);
     marker = new maplibregl.Marker({ element, anchor: "top", offset: [0, 10] }).setLngLat(point).addTo(map);
@@ -729,7 +764,7 @@ function applyPreview(map: maplibregl.Map, preview: Preview, opacity: number) {
     if (map.getSource(id)) map.removeSource(id);
   }
   if (!preview) return;
-  const before = map.getLayer("footprints-line") ? "footprints-line" : undefined;
+  const before = map.getLayer("footprints-hover") ? "footprints-hover" : map.getLayer("footprints-line") ? "footprints-line" : undefined;
   if (preview.type === "image") {
     addImageOverlay(map, "preview", preview.path, preview.bbox, opacity, before);
     return;
@@ -810,6 +845,16 @@ function whenStyleReady(map: maplibregl.Map, run: () => void) {
   }
   map.once("style.load", finish);
   map.once("idle", finish);
+}
+
+function dockMapControls(map: maplibregl.Map) {
+  const root = map.getContainer().closest("main");
+  const scaleSlot = root?.querySelector(".map-bottom-scale");
+  const attribSlot = root?.querySelector(".map-bottom-attrib");
+  const left = map.getContainer().querySelector(".maplibregl-ctrl-bottom-left");
+  const right = map.getContainer().querySelector(".maplibregl-ctrl-bottom-right");
+  if (scaleSlot && left && left.parentElement !== scaleSlot) scaleSlot.appendChild(left);
+  if (attribSlot && right && right.parentElement !== attribSlot) attribSlot.appendChild(right);
 }
 
 function fitBounds(map: maplibregl.Map | null, bbox: BBox, maxZoom = 15) {

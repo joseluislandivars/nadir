@@ -170,10 +170,6 @@ summary:focus-visible,
   .idle-card {
     display: none;
   }
-
-  .scene-card {
-    bottom: calc(var(--sheet-gap) + 4.75rem);
-  }
 }
 
 @media (min-width: 768px) {
@@ -215,14 +211,12 @@ summary:focus-visible,
 }
 
 .scene-card {
-  position: absolute;
+  position: static;
   z-index: 20;
-  left: max(0.75rem, var(--safe-left));
-  right: max(0.75rem, var(--safe-right));
-  bottom: calc(var(--sheet-gap) + 6.25rem);
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   pointer-events: none;
+  max-width: min(22rem, 100%);
 }
 
 @media (max-width: 767px) {
@@ -232,13 +226,12 @@ summary:focus-visible,
 }
 
 .scene-pill {
-  position: absolute;
+  position: static;
   z-index: 20;
-  right: max(0.75rem, var(--safe-right));
-  bottom: var(--sheet-gap);
   height: 44px;
   border-radius: 999px;
   padding: 0 0.9rem;
+  pointer-events: auto;
 }
 
 .sheet-frame {
@@ -263,19 +256,8 @@ summary:focus-visible,
 }
 
 @media (min-width: 768px) {
-  .scene-card {
-    bottom: 1.5rem;
-    left: 6rem;
-    right: 9.5rem;
-  }
-
   .scene-card.scene-card-panel {
-    right: calc(472px + 3rem);
-  }
-
-  .scene-pill {
-    bottom: 1.5rem;
-    right: 0.75rem;
+    max-width: min(22rem, calc(100vw - 472px - 8rem));
   }
 
   .sheet-frame {
@@ -363,19 +345,62 @@ summary:focus-visible,
 
 .map-root .maplibregl-ctrl-bottom-left .maplibregl-ctrl-scale { height: 28px; display: flex; align-items: center; }
 
-/* Bottom-left dock: "Search this area" above the area pill, beside the scale bar (same placement as FieldYield). */
-.map-dock {
+.map-bottom {
   position: absolute;
   z-index: 22;
-  left: calc(max(8px, var(--safe-left)) + 148px);
+  left: max(8px, var(--safe-left));
+  right: max(8px, var(--safe-right));
   bottom: max(8px, var(--safe-bottom));
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.map-bottom-cluster {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.map-bottom-scale,
+.map-bottom-attrib {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  pointer-events: none;
+}
+
+.map-bottom-attrib {
+  margin-left: 0;
+}
+
+.map-bottom .maplibregl-ctrl-bottom-left,
+.map-bottom .maplibregl-ctrl-bottom-right {
+  position: static;
+  display: flex;
+  margin: 0;
+}
+
+.map-bottom .maplibregl-ctrl,
+.map-bottom .maplibregl-ctrl-attrib-button {
+  pointer-events: auto;
+}
+
+.map-dock {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: auto;
-  max-width: calc(100vw - 148px - 72px - var(--safe-left) - var(--safe-right));
+  max-width: 100%;
   pointer-events: none;
 }
 
@@ -406,6 +431,7 @@ summary:focus-visible,
 }
 
 .area-pill .area-label {
+  flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -450,37 +476,34 @@ summary:focus-visible,
   color: #6e6e73;
 }
 
-:has(> .map-root:is([data-pill="open"], [data-card="open"])) > .map-dock {
+:has(> .map-root:is([data-pill="open"], [data-card="open"])) > .map-bottom {
   bottom: calc(var(--sheet-gap) + 52px);
 }
 
-:has(> .map-root[data-sheet="open"]) > .map-dock {
+:has(> .map-root[data-sheet="open"]) > .map-bottom {
   bottom: calc(var(--sheet-gap) + var(--sheet-h) + 8px);
 }
 
 @media (min-width: 768px) {
-  .map-dock {
-    max-width: calc(100vw - 472px - 1.5rem - 148px - 80px);
-  }
-
-  :has(> .map-root[data-sheet="open"]) > .map-dock {
+  :has(> .map-root[data-sheet="open"]) > .map-bottom {
+    right: calc(472px + 1rem);
     bottom: max(8px, var(--safe-bottom));
   }
 }
 
 @media (max-width: 767px) {
-  .map-dock {
+  .map-bottom {
     left: max(12px, var(--safe-left));
-    bottom: calc(max(8px, var(--safe-bottom)) + 38px);
-    max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+    right: max(12px, var(--safe-right));
+    flex-wrap: wrap;
   }
 
-  :has(> .map-root:is([data-pill="open"], [data-card="open"])) > .map-dock {
-    bottom: calc(var(--sheet-gap) + 52px + 38px);
-  }
+  .map-bottom-scale { order: 2; }
+  .map-bottom-cluster { order: 1; flex: 1 1 100%; }
+  .map-bottom-attrib { order: 3; margin-left: auto; }
 
-  :has(> .map-root[data-sheet="open"]) > .map-dock {
-    bottom: calc(var(--sheet-gap) + var(--sheet-h) + 8px + 38px);
+  :has(> .map-root[data-sheet="open"]) > .map-bottom {
+    display: none;
   }
 }
 
@@ -488,7 +511,6 @@ summary:focus-visible,
 @media (max-width: 420px) {
   .area-pill { column-gap: 6px; padding: 0 8px; }
   .area-coords { gap: 6px; }
-  .area-label .area-sep,
   .area-coords > span[aria-hidden="true"] { display: none; }
 }
 

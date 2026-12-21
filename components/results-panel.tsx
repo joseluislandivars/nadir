@@ -18,6 +18,7 @@ import { buildCommercialCards } from "@/lib/commercial";
 import { sceneAccountLink } from "@/lib/portals";
 import { CLOUD_FREE_SOURCES } from "@/lib/analysis";
 import { UPSCALE_SOURCE_IDS, upscaleModelFor } from "@/lib/upscale";
+import { showsAreaDownload } from "@/lib/aoi-view";
 import { visibleScenes, withinCloudLimit } from "@/lib/view-results";
 import type { AccessFilter, AreaGeometry, Favorite, ImageryResult, ResultSort, SourceStatus } from "@/lib/types";
 import { useFill, useLocale, useT } from "@/components/locale";
@@ -45,6 +46,8 @@ export function ResultsPanel({
   center,
   zoom,
   geometry,
+  fieldBoundary,
+  onHover,
   onClose,
   onSelect,
   onInspect,
@@ -89,6 +92,8 @@ export function ResultsPanel({
   center: [number, number] | null;
   zoom: number | null;
   geometry: AreaGeometry | null;
+  fieldBoundary: boolean;
+  onHover: (id: string | null) => void;
   onClose: () => void;
   onSelect: (id: string | null) => void;
   onInspect: (id: string) => void;
@@ -193,8 +198,8 @@ export function ResultsPanel({
             saved={favorites.some((favorite) => favorite.result?.id === selected.id)}
             clear={clearById[selected.id]}
             aoiCloud={cloudById[selected.id]}
-            areaHref={areaHrefFor(selected, geometry)}
-            geometry={geometry}
+            areaHref={areaHrefFor(selected, showsAreaDownload(fieldBoundary) ? geometry : null)}
+            geometry={showsAreaDownload(fieldBoundary) ? geometry : null}
             upscaling={upscalingId === selected.id}
             upscaleNote={upscaleNote?.id === selected.id ? upscaleNote.text : null}
             onUpscale={() => onUpscale(selected)}
@@ -357,8 +362,9 @@ export function ResultsPanel({
                   onClick={() => {
                     const hrefs = scenes.flatMap((result) => {
                       if (!checked.has(result.id)) return [];
-                      const href = analysisDownloadHref(result.sourceId, result.assets, geometry);
-                      const index = NDVI_ENABLED && supportsNdvi(result.sourceId) ? ndviDownloadHref(result.sourceId, result.itemId, geometry) : null;
+                      const field = showsAreaDownload(fieldBoundary) ? geometry : null;
+                      const href = analysisDownloadHref(result.sourceId, result.assets, field);
+                      const index = NDVI_ENABLED && supportsNdvi(result.sourceId) ? ndviDownloadHref(result.sourceId, result.itemId, field) : null;
                       return [href, index].filter((item): item is string => Boolean(item));
                     });
                     setDownloadNote(null);
@@ -371,7 +377,7 @@ export function ResultsPanel({
                   }}
                 >
                   {downloading ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> : null}
-                  {downloading ? t("Preparing download…") : fill(geometry ? "Download selected areas ({n})" : "Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
+                  {downloading ? t("Preparing download…") : fill(showsAreaDownload(fieldBoundary) && geometry ? "Download selected areas ({n})" : "Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
                 </button>
               ) : null}
               {downloadNote ? <p className="mb-1.5 text-center text-xs text-[#9f2d20]">{t(downloadNote)}</p> : null}
@@ -386,6 +392,7 @@ export function ResultsPanel({
                       aoiCloud={clouds[result.id]}
                       onSelect={() => onSelect(result.id)}
                       onInspect={() => onInspect(result.id)}
+                      onHover={onHover}
                       onToggle={() =>
                         setChecked((current) => {
                           const next = new Set(current);
@@ -485,6 +492,7 @@ function SceneRow({
   result,
   onSelect,
   onInspect,
+  onHover,
   onToggle,
   current = false,
   checked = false,
@@ -495,6 +503,7 @@ function SceneRow({
   result: ImageryResult;
   onSelect: () => void;
   onInspect: () => void;
+  onHover?: (id: string | null) => void;
   onToggle?: () => void;
   current?: boolean;
   checked?: boolean;
@@ -510,7 +519,13 @@ function SceneRow({
   const pairLabel = pair ? `${t("Cloud over your area")} ${t(pair.area)} · ${t("Cloud (whole tile)")} ${t(pair.tile)}` : null;
   const body = <SceneRowBody result={result} cloud={cloud} aoiCloud={aoiCloud} pairLabel={pairLabel} />;
   return (
-    <div className={className}>
+    <div
+      className={className}
+      onMouseEnter={() => onHover?.(result.id)}
+      onMouseLeave={() => onHover?.(null)}
+      onFocus={() => onHover?.(result.id)}
+      onBlur={() => onHover?.(null)}
+    >
       {selectable ? (
         <button
           type="button"
