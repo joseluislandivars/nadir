@@ -11,7 +11,7 @@ import { SourcesDialog } from "@/components/sources-dialog";
 import { Toolbar } from "@/components/toolbar";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { LanguageToggle, useDocumentLanguage, useFill, useLocale, useT } from "@/components/locale";
+import { useDocumentLanguage, useFill, useLocale, useT } from "@/components/locale";
 import { shownAcquired } from "@/lib/i18n";
 import { NDVI_ENABLED, supportsNdvi } from "@/lib/ndvi";
 import { isCountNote, pageContinues, sourceCountNote } from "@/lib/search-page";
@@ -1129,10 +1129,6 @@ export function DiscoverApp() {
           onPreviewError={() => setPreviewFailed(true)}
         />
         <div className="map-chrome short-screen">
-          <div className="brand-bar glass pointer-events-auto flex w-full items-center gap-2 py-2 pl-4 pr-2">
-            <div className="min-w-0 text-[15px] font-semibold tracking-tight">Nadir</div>
-            <LanguageToggle />
-          </div>
           <div className="pointer-events-auto w-full">
             <SearchBar key={searchReset} inputRef={searchRef} onPlace={choosePlace} onCoordinate={chooseCoordinate} />
           </div>

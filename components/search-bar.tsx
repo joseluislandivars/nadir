@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { useFill, useT } from "@/components/locale";
+import { LanguageToggle, useFill, useT } from "@/components/locale";
 import { interpretQuery } from "@/lib/geo";
 import type { PlaceSuggestion } from "@/lib/types";
 
@@ -93,8 +93,8 @@ export function SearchBar({
 
   return (
     <div className="relative w-full">
-      <div className="glass flex h-11 items-center gap-2 rounded-full px-3">
-        <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+      <div className="glass flex h-11 items-center gap-2 rounded-full pl-3 pr-2">
+        <Search className={busy ? "h-4 w-4 shrink-0 animate-pulse text-blue" : "h-4 w-4 shrink-0 text-muted"} aria-hidden />
         <input
           ref={inputRef}
           value={query}
@@ -140,7 +140,8 @@ export function SearchBar({
             }
           }}
         />
-        {busy ? <span className="text-xs text-muted">{t("Searching")}</span> : null}
+        {busy ? <span role="status" className="sr-only">{t("Searching")}</span> : null}
+        <LanguageToggle />
       </div>
       {listOpen ? (
         <ul id={listId} role="listbox" className="glass absolute top-12 right-0 left-0 z-30 max-h-80 overflow-auto rounded-2xl p-1">
