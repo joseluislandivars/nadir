@@ -29,13 +29,13 @@ export function LanguageToggle({ className }: { className?: string }) {
   const locale = useLocale();
   const t = useT();
   return (
-    <div className={cn("flex h-7 shrink-0 items-center rounded-full bg-black/5 p-0.5 text-[11px] font-semibold", className)} role="group" aria-label={t("Language")}>
+    <div className={cn("flex h-8 shrink-0 items-center rounded-full bg-black/5 p-0.5 text-[11px] font-semibold", className)} role="group" aria-label={t("Language")}>
       {(["en", "es", "pt"] as const).map((id) => (
         <button
           key={id}
           type="button"
           aria-pressed={locale === id}
-          className={cn("h-6 rounded-full px-1.5 uppercase leading-none", locale === id ? "bg-white text-ink shadow-sm" : "text-muted")}
+          className={cn("h-7 rounded-full px-2.5 uppercase", locale === id ? "bg-white text-ink shadow-sm" : "text-muted")}
           onClick={() => setLocale(id)}
         >
           {id}

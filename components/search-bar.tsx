@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { LanguageToggle, useFill, useT } from "@/components/locale";
+import { useFill, useT } from "@/components/locale";
 import { interpretQuery } from "@/lib/geo";
 import type { PlaceSuggestion } from "@/lib/types";
 
@@ -141,7 +141,6 @@ export function SearchBar({
           }}
         />
         {busy ? <span className="text-xs text-muted">{t("Searching")}</span> : null}
-        <LanguageToggle />
       </div>
       {listOpen ? (
         <ul id={listId} role="listbox" className="glass absolute top-12 right-0 left-0 z-30 max-h-80 overflow-auto rounded-2xl p-1">
