@@ -42,10 +42,17 @@ export function orderedResults(results: ImageryResult[], sort: ResultSort): Imag
   return [...results].sort((a, b) => compareScenes(a, b, sort));
 }
 
-/** Footprints stay off until asked. The selected scene can still outline. */
-export function mapFootprints<T extends { selected: boolean }>(footprints: T[], showAll: boolean): T[] {
-  if (showAll) return footprints;
-  return footprints.filter((footprint) => footprint.selected);
+/** Footprints stay off until asked. Hover outlines a scene until its preview is loaded. */
+export function mapFootprints<T extends { selected: boolean; hovered?: boolean }>(
+  footprints: T[],
+  showAll: boolean,
+  previewLoaded = false,
+): T[] {
+  return footprints.filter((footprint) => {
+    if (previewLoaded && footprint.selected) return false;
+    if (footprint.hovered) return true;
+    return showAll;
+  });
 }
 
 function compareScenes(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOGS, SOURCE_HINTS } from "@/lib/catalog";
-import { nextAoiShown, northeastCorner } from "@/lib/aoi-view";
+import { nextAoiShown, northeastCorner, showsAreaDownload, showsFieldBoundary } from "@/lib/aoi-view";
 import { passesCloud } from "@/lib/analysis";
 import { assessDateRange, uploadRejectionClearsOutline } from "@/lib/dates";
 import { areaFavoriteTitle, sceneFavoriteTitle } from "@/lib/favorites";
@@ -11,7 +11,7 @@ import { writeShare } from "@/lib/share";
 import { areaDownloadHref, parseClipBBox } from "@/lib/downloads";
 import { downloadFilename, needsFetchedDownload } from "@/lib/prepare-download";
 import { styleKeepingCamera } from "@/lib/map-style";
-import { dBPercentileRescale, radarTileUrl, sceneFitZoom, sceneSelectionFit } from "@/lib/tiles";
+import { dBPercentileRescale, radarTileUrl, sceneFitZoom, sceneFrameZoom, sceneSelectionFit } from "@/lib/tiles";
 import { withinCloudLimit } from "@/lib/view-results";
 import type { ImageryResult } from "@/lib/types";
 
@@ -37,6 +37,14 @@ describe("area outline visibility", () => {
     expect(nextAoiShown("search")).toBe(true);
     expect(nextAoiShown("clear")).toBe(true);
     expect(northeastCorner([-10, 1, 4, 8])).toEqual([4, 8]);
+    expect(showsFieldBoundary("draw")).toBe(true);
+    expect(showsFieldBoundary("upload")).toBe(true);
+    expect(showsFieldBoundary("place")).toBe(false);
+    expect(showsFieldBoundary("view")).toBe(false);
+    expect(showsFieldBoundary("share", "polygon")).toBe(true);
+    expect(showsFieldBoundary("share", "area")).toBe(false);
+    expect(showsAreaDownload(true)).toBe(true);
+    expect(showsAreaDownload(false)).toBe(false);
   });
 
   it("drops poly from a cleared share link", () => {
@@ -124,6 +132,8 @@ describe("maxar and radar overlays", () => {
     expect(sceneSelectionFit([-97.15, 30.45, -97.05, 30.55], view, 10, 30)).toBeGreaterThan(10);
     expect(sceneSelectionFit([-98, 29, -96, 31], view, 10, 30)).toBeNull();
     expect(sceneSelectionFit([-95, 32, -94, 33], view, 10, 30)).not.toBeNull();
+    expect(sceneFrameZoom([-98, 29, -96, 31], 30)).toBeLessThan(sceneFitZoom([-98, 29, -96, 31], 10, 30));
+    expect(sceneFrameZoom([-97.15, 30.45, -97.05, 30.55], 30)).toBeGreaterThan(8);
   });
 
   it("keeps the camera when the basemap style changes", () => {

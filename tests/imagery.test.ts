@@ -557,14 +557,17 @@ describe("catalog normalization", () => {
     expect(ids(100)).toEqual(scenes.map((item) => item.id).sort());
   });
 
-  it("keeps only the selected footprint when footprints are hidden", () => {
+  it("hides a loaded preview footprint and keeps a hover outline before the preview loads", () => {
     const footprints = [
       { id: "a", selected: false },
       { id: "b", selected: true },
     ];
-    expect(mapFootprints(footprints, false)).toEqual([{ id: "b", selected: true }]);
+    expect(mapFootprints(footprints, false)).toEqual([]);
     expect(mapFootprints(footprints, true)).toEqual(footprints);
     expect(mapFootprints([{ id: "a", selected: false }], false)).toEqual([]);
+    expect(mapFootprints([{ id: "b", selected: true, hovered: true }], false, false)).toEqual([{ id: "b", selected: true, hovered: true }]);
+    expect(mapFootprints([{ id: "b", selected: true, hovered: true }], false, true)).toEqual([]);
+    expect(mapFootprints(footprints, true, true)).toEqual([{ id: "a", selected: false }]);
   });
 });
 

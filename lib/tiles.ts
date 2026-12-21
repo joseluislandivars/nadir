@@ -29,6 +29,21 @@ export function sceneSelectionFit(
   return null;
 }
 
+/** Zoom that keeps the whole scene in view, without pushing in to native resolution. */
+export function sceneFrameZoom(
+  bbox: [number, number, number, number],
+  latitude: number,
+): number {
+  const lat = Math.min(Math.abs(latitude), 75);
+  const cos = Math.cos((lat * Math.PI) / 180);
+  const widthM = Math.abs(bbox[2] - bbox[0]) * 111_320 * cos;
+  const heightM = Math.abs(bbox[3] - bbox[1]) * 111_320;
+  const span = Math.max(widthM, heightM, 1);
+  const metersPerPixel = EARTH_CIRCUMFERENCE_METERS * cos;
+  const fitted = Math.log2(metersPerPixel / (span / 280));
+  return Math.max(3, Math.min(16, fitted));
+}
+
 /** Zoom that fits a scene in the view. A small footprint wins over the search zoom. */
 export function sceneFitZoom(
   bbox: [number, number, number, number],
