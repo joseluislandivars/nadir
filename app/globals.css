@@ -313,7 +313,8 @@ summary:focus-visible,
 }
 
 .measure-readout {
-  pointer-events: none;
+  pointer-events: auto;
+  -webkit-touch-callout: default;
 }
 
 .measure-readout > span {
@@ -330,6 +331,13 @@ summary:focus-visible,
   color: #1d1d1f;
   font: 500 14px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   white-space: pre;
+}
+
+.measure-readout > span > span {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+  cursor: text;
 }
 
 .measure-clear {

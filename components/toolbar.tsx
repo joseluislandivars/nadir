@@ -131,8 +131,10 @@ export function Toolbar({
               </select>
             </label>
           ) : null}
-          <div className="mt-2 flex items-baseline justify-between gap-2">
-            <span className="whitespace-pre text-sm font-medium leading-snug">{measureReadout ? t(measureReadout) : null}</span>
+          <div className={cn("mt-2 flex items-baseline gap-2", measureMode === "point" ? "justify-end" : "justify-between")}>
+            {measureMode === "point" ? null : (
+              <span className="whitespace-pre text-sm font-medium leading-snug">{measureReadout ? t(measureReadout) : null}</span>
+            )}
             <button type="button" className="shrink-0 bg-transparent p-0 text-sm leading-none text-muted" onClick={onMeasureClear}>{t("Clear")}</button>
           </div>
         </div>

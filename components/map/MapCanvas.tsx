@@ -652,8 +652,20 @@ function placeMeasureLabel(
   if (!marker) {
     const element = document.createElement("div");
     element.className = "measure-readout";
+    const stopMapGesture = (event: Event) => {
+      event.stopPropagation();
+    };
+    for (const type of ["pointerdown", "mousedown", "touchstart", "click", "dblclick", "contextmenu", "wheel"]) {
+      element.addEventListener(type, stopMapGesture);
+    }
     const caption = document.createElement("span");
     const text = document.createElement("span");
+    const keepTextSelectable = (event: Event) => {
+      event.stopPropagation();
+    };
+    for (const type of ["mousedown", "dragstart", "pointerdown", "touchstart"]) {
+      text.addEventListener(type, keepTextSelectable);
+    }
     const close = document.createElement("button");
     close.type = "button";
     close.className = "measure-clear";
