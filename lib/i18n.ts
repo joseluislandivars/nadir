@@ -47,6 +47,7 @@ export const ES: Record<string, string> = {
   Measure: "Medir",
   Favorites: "Favoritos",
   Share: "Compartir",
+  Export: "Exportar",
   Distance: "Distancia",
   Area: "Área",
   Advanced: "Avanzado",

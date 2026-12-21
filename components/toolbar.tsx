@@ -33,12 +33,10 @@ export function Toolbar({
   measureMode,
   distanceUnit,
   areaUnit,
-  measureReadout,
   onToggleMeasure,
   onMeasureMode,
   onDistanceUnit,
   onAreaUnit,
-  onMeasureClear,
   onFile,
   onCoordinates,
   onFavorites,
@@ -55,12 +53,10 @@ export function Toolbar({
   measureMode: MeasureMode;
   distanceUnit: DistanceUnit;
   areaUnit: AreaUnit;
-  measureReadout: string | null;
   onToggleMeasure: () => void;
   onMeasureMode: (mode: MeasureMode) => void;
   onDistanceUnit: (unit: DistanceUnit) => void;
   onAreaUnit: (unit: AreaUnit) => void;
-  onMeasureClear: () => void;
   onFile: (file: File) => void;
   onCoordinates: (lat: number, lng: number) => void;
   onFavorites: () => void;
@@ -131,12 +127,6 @@ export function Toolbar({
               </select>
             </label>
           ) : null}
-          <div className={cn("mt-2 flex items-baseline gap-2", measureMode === "point" ? "justify-end" : "justify-between")}>
-            {measureMode === "point" ? null : (
-              <span className="whitespace-pre text-sm font-medium leading-snug">{measureReadout ? t(measureReadout) : null}</span>
-            )}
-            <button type="button" className="shrink-0 bg-transparent p-0 text-sm leading-none text-muted" onClick={onMeasureClear}>{t("Clear")}</button>
-          </div>
         </div>
       ) : null}
     </div>
