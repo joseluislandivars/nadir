@@ -56,3 +56,7 @@ The 4× upscale uses [SEN2SR](https://github.com/ESAOpenSR/SEN2SR) (`SEN2SRLite`
 ## How to cite
 
 Jose L. Landivar Scott (2026). *Nadir* ([v1.0.0](https://github.com/joseluislandivars/nadir/releases/tag/v1.0.0)).
+
+## Support
+
+- **Stars:** If you find this tool useful, please click the ⭐ **Star** button at the top of this GitHub page!
