@@ -72,7 +72,6 @@ export const ES: Record<string, string> = {
   "Longitude must be a number from -180 to 180.": "La longitud debe ser un número entre -180 y 180.",
   Go: "Ir",
   "Search places or coordinates": "Buscar lugares o coordenadas",
-  "Find satellite and aerial imagery for a place.": "Busca imágenes satelitales y aéreas.",
   Searching: "Buscando",
   "Go to these coordinates": "Ir a estas coordenadas",
   "Place search is unavailable. Try coordinates.": "La búsqueda de lugares no está disponible. Prueba con coordenadas.",

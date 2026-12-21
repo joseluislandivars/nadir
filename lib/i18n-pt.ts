@@ -2,7 +2,6 @@
 export const PT: Record<string, string> = {
   "Map credits": "Créditos do mapa",
   Language: "Idioma",
-  "Find satellite and aerial imagery for a place.": "Busque imagens de satélite e aéreas.",
   "One nearby image per acquisition, up to eight per event. The cloud filter does not apply to Maxar.": "Uma imagem próxima por aquisição, até oito por evento. O filtro de nuvens não se aplica ao Maxar.",
   "Some Maxar images could not be checked.": "Não foi possível verificar algumas imagens Maxar.",
   "Event": "Evento",
