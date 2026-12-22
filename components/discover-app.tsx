@@ -31,7 +31,7 @@ import { defaultDateRange, formatAreaKm2, formatFieldArea, formatPointLabel } fr
 import { AreaError, aoiCacheKey, areaKm2, bboxPolygon, centroid, formatCoordinates, geometryCenter, geometryBBox, isRectangle, MAX_AREA_KM2, pointSearchGeometry } from "@/lib/geo";
 import { requestDeviceLocation } from "@/lib/locate";
 import { WEATHER_DOWNLOADS, showWeatherButton } from "@/lib/era5";
-import { measureAfterContextMenu, measureAnchor, measureFeatures, measureLabel, type AreaUnit, type DistanceUnit, type LngLat, type MeasureMode } from "@/lib/measure";
+import { AREA_UNITS, DISTANCE_UNITS, measureAfterContextMenu, measureAnchor, measureFeatures, measureLabel, type AreaUnit, type DistanceUnit, type LngLat, type MeasureMode } from "@/lib/measure";
 import { areaAttributes, geometryFile, measurementFeature, type ExportFeature } from "@/lib/geometry-export";
 import { aoiExceedsUpscale, upscaleMaxEdge, upscaleRequestOpen } from "@/lib/upscale";
 import { sceneFrameZoom, withStretchBBox } from "@/lib/tiles";
@@ -163,8 +163,8 @@ export function DiscoverApp() {
   const pendingPlaceSearch = useRef<string | null>(null);
   const [measureOpen, setMeasureOpen] = useState(false);
   const [measureMode, setMeasureMode] = useState<MeasureMode>("distance");
-  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>("m");
-  const [areaUnit, setAreaUnit] = useState<AreaUnit>("m2");
+  const [distanceUnit, setDistanceUnit] = useState<DistanceUnit>(DISTANCE_UNITS[0].id);
+  const [areaUnit, setAreaUnit] = useState<AreaUnit>(AREA_UNITS[0].id);
   const [measurePoints, setMeasurePoints] = useState<LngLat[]>([]);
   const [measureCursor, setMeasureCursor] = useState<LngLat | null>(null);
   const [measureFinished, setMeasureFinished] = useState(false);

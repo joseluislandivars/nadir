@@ -6,7 +6,7 @@ import { assessDateRange, uploadRejectionClearsOutline } from "@/lib/dates";
 import { areaFavoriteTitle, sceneFavoriteTitle } from "@/lib/favorites";
 import { cloudSearchCeiling, displayedCloudPercent, formatCloudCover } from "@/lib/format";
 import { mappedEventStart, type MaxarEvent } from "@/lib/maxar";
-import { formatUtm, geodesicLengthMeters, measureAfterContextMenu, measureFeatures } from "@/lib/measure";
+import { AREA_UNITS, DISTANCE_UNITS, formatUtm, geodesicLengthMeters, measureAfterContextMenu, measureFeatures } from "@/lib/measure";
 import { writeShare } from "@/lib/share";
 import { areaDownloadHref, parseClipBBox } from "@/lib/downloads";
 import { downloadFilename, needsFetchedDownload } from "@/lib/prepare-download";
@@ -238,3 +238,10 @@ function scene(sourceId: string, cloudCover: number | null): ImageryResult {
     coverageNote: "",
   };
 }
+
+it("starts the measurement menus with feet and acres and keeps metric options", () => {
+  expect(DISTANCE_UNITS[0].id).toBe("ft");
+  expect(AREA_UNITS[0].id).toBe("ac");
+  expect(DISTANCE_UNITS.some(unit => unit.id === "m")).toBe(true);
+  expect(AREA_UNITS.some(unit => unit.id === "ha")).toBe(true);
+});

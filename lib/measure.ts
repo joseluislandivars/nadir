@@ -25,18 +25,18 @@ const SQUARE_METERS: Record<AreaUnit, number> = {
 };
 
 export const DISTANCE_UNITS: { id: DistanceUnit; label: string }[] = [
+  { id: "ft", label: "ft" },
   { id: "m", label: "m" },
   { id: "km", label: "km" },
-  { id: "ft", label: "ft" },
   { id: "mi", label: "mi" },
   { id: "nmi", label: "nmi" },
 ];
 
 export const AREA_UNITS: { id: AreaUnit; label: string }[] = [
+  { id: "ac", label: "ac" },
   { id: "m2", label: "m²" },
   { id: "ha", label: "ha" },
   { id: "km2", label: "km²" },
-  { id: "ac", label: "ac" },
   { id: "ft2", label: "ft²" },
   { id: "mi2", label: "mi²" },
 ];
