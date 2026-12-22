@@ -297,7 +297,7 @@ export const MapCanvas = forwardRef<MapHandle, {
     button?.setAttribute("aria-label", creditsLabel);
     button?.setAttribute("title", creditsLabel);
     scaleRef.current?.setUnit(locale === "en" ? "imperial" : "metric");
-  }, [creditsLabel]);
+  }, [creditsLabel, locale]);
 
   useEffect(() => {
     const map = mapRef.current;
