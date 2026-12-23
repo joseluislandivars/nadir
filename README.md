@@ -49,9 +49,30 @@ The limits are set in [lib/upscale.ts](lib/upscale.ts). Nadir shows **Area too l
 
 Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not affiliated with or endorsed by Texas A&M AgriLife Research.
 
-The 4× upscale uses [SEN2SR](https://github.com/ESAOpenSR/SEN2SR) (`SEN2SRLite`) by **ESA OpenSR** for Sentinel-2.
-
 [MIT license](LICENSE) for the software. Imagery retains each provider’s terms, including CC BY-NC 4.0 for Maxar Open Data. Basemaps come from Esri, EOX Sentinel-2 cloudless, and OpenFreeMap.
+
+## Research and sources
+
+### Papers and books
+
+- Aybar, C., Contreras, J., Donike, S., et al. (2026). [A radiometrically and spatially consistent super-resolution framework for Sentinel-2](https://doi.org/10.1016/j.rse.2025.115222). *Remote Sensing of Environment*, 334, 115222.
+
+  **Super-resolution.** The paper describes SEN2SR. Nadir’s optional 4× export estimates finer pixel values from the original scene.
+- Claverie, M., Ju, J., Masek, J. G., et al. (2018). [The Harmonized Landsat and Sentinel-2 surface reflectance data set](https://doi.org/10.1016/j.rse.2018.09.002). *Remote Sensing of Environment*, 219, 145–161.
+
+  **Harmonized imagery.** Background on the HLS scenes that Nadir retrieves from the catalog. NASA produces the harmonized reflectance.
+
+### Data and software
+
+- ESA OpenSR. [SEN2SR](https://github.com/ESAOpenSR/SEN2SR). *GitHub*, SEN2SRLite model.
+
+  **Image processing.** Nadir uses this model for selected Sentinel-2 areas, subject to the [export limits](lib/upscale.ts).
+- Element 84. [Earth Search](https://earth-search.aws.element84.com/v1). *Earth Search*, STAC API v1.
+
+  **Sentinel-2.** Nadir searches scene footprints and metadata through this catalog.
+- Microsoft. [Planetary Computer data catalog](https://planetarycomputer.microsoft.com/catalog). *Microsoft Planetary Computer*.
+
+  **Additional imagery.** Nadir’s [catalog search](lib/catalog.ts) uses this service for Landsat, Sentinel-1 RTC, HLS, NAIP and Copernicus DEM.
 
 ## How to cite
 
