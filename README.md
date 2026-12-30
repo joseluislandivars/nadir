@@ -24,6 +24,8 @@ The chart illustrates the [cloud filter](lib/view-results.ts) using simulated ca
 
 ## How Nadir finds imagery
 
+The count shown for each source uses the currently visible scenes after filtering. The catalog total can include scenes outside the filters or on later pages.
+
 1. **Define the search.** Choose dates and a location or select **Search this area**. An area can cover up to 40,000 km² with up to 2,000 coordinates.
 2. **Query the [catalogs](lib/catalog.ts).** Nadir searches Earth Search for Sentinel-2 and Microsoft Planetary Computer for Landsat, Sentinel-1 RTC radar, HLS, NAIP, and Copernicus DEM. It also checks OpenAerialMap and [Maxar Open Data events](data/maxar-events.json). For Maxar, Nadir checks individual image footprints and dates within up to three events. It previews one overlapping image per nearby acquisition, up to eight per event. Open the event catalog for the full collection.
 3. **Compare scenes.** Filter by source and access, then sort by date, resolution, or cloud cover. The cloud limit starts at 40% and applies to Sentinel-2, Landsat, and HLS. Sentinel-2 uses the scene percentage. For Landsat and HLS, an available [clear-pixel estimate](lib/server/aoi-sample.ts) can refine the reading over a drawn area.

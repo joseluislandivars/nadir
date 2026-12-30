@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { capNote, cloudFilterNote, cursorFromPage, pageContinues, sortDirection, sourceCountNote } from "@/lib/search-page";
+import { capNote, cloudFilterNote, cursorFromPage, pageContinues, sortDirection, sourceCountNote, visibleSourceMessage } from "@/lib/search-page";
 
 describe("catalog pages", () => {
   it("keeps the existing newest cap note and pages oldest first", () => {
+    expect(visibleSourceMessage(capNote(17, 24), 24, 14)).toBe("Showing 14 of 24 scenes.");
+    expect(visibleSourceMessage(cloudFilterNote(12, 24), 24, 19)).toBe("Showing 19 of 24 scenes.");
+    expect(visibleSourceMessage("Catalog offline", 24, 0)).toBe("Catalog offline");
     expect(capNote(12, 43)).toBe("Showing the 12 newest of 43.");
     expect(capNote(24, 43)).toBe("Showing the 24 newest of 43.");
     expect(cloudFilterNote(6, 23)).toBe("6 of 23 scenes match the cloud filter");

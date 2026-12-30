@@ -504,6 +504,7 @@ export const PT: Record<string, string> = {
 };
 
 export const PT_PATTERNS: { pattern: RegExp; replace: string }[] = [
+  { pattern: /^Showing ([\d,]+) of ([\d,]+) scenes\.$/, replace: "Mostrando $1 de $2 cenas." },
   { pattern: /^Showing the (.+) newest of (.+)\.$/, replace: "Mostrando as $1 mais recentes de $2." },
   { pattern: /^([\d,]+) of ([\d,]+) scenes match the cloud filter$/, replace: "$1 de $2 cenas atendem ao filtro de nuvens" },
   {

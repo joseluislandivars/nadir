@@ -19,6 +19,7 @@ import { sceneAccountLink } from "@/lib/portals";
 import { CLOUD_FREE_SOURCES } from "@/lib/analysis";
 import { UPSCALE_SOURCE_IDS, upscaleModelFor } from "@/lib/upscale";
 import { showsAreaDownload } from "@/lib/aoi-view";
+import { visibleSourceMessage } from "@/lib/search-page";
 import { visibleScenes, withinCloudLimit } from "@/lib/view-results";
 import type { AccessFilter, AreaGeometry, Favorite, ImageryResult, ResultSort, SourceStatus } from "@/lib/types";
 import { useFill, useLocale, useT } from "@/components/locale";
@@ -321,7 +322,9 @@ export function ResultsPanel({
               ))}
               {sources.filter((source) => source.message && source.status === "ok").map((source) => (
                 <div key={source.id} className="mt-1">
-                  <p className="text-[11px] text-muted">{CATALOG_BY_ID[source.id]?.label}: {t(source.message ?? "")}</p>
+                  <p className="text-[11px] text-muted">{CATALOG_BY_ID[source.id]?.label}: {t(visibleSourceMessage(
+                    source.message ?? "", source.matched, scenes.filter(scene => scene.sourceId === source.id).length,
+                  ))}</p>
                   {source.more ? (
                     <button
                       type="button"

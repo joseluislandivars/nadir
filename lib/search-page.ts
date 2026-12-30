@@ -63,3 +63,9 @@ function pageOf(link: StacLink | undefined): number | null {
   if (!Number.isInteger(page) || page < 2 || page > 500) return null;
   return page;
 }
+
+/** The catalog message predates local filtering and subsequent cloud readings. */
+export function visibleSourceMessage(message: string, matched: number | null | undefined, shown: number) {
+  if (!isCountNote(message) || matched == null) return message;
+  return `Showing ${shown.toLocaleString("en-US")} of ${matched.toLocaleString("en-US")} scenes.`;
+}
