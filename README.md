@@ -12,15 +12,7 @@
 
 Each image opens the search in Nadir. The maps show Esri World Imagery for context. The scene thumbnail contains Copernicus Sentinel data (2024).
 
-<details>
-<summary>How the cloud limit changes results</summary>
-
-
-![Four simulated Sentinel-2 scenes. With a 25% cloud limit, June 8 at 12% and June 13 at 25% pass.](docs/images/cloud-filter.png)
-
-The chart illustrates the [cloud filter](lib/view-results.ts) using simulated catalog records. With a 25% limit, June 8 and June 13 remain visible. A scene can be mostly clear while clouds obscure your field. Check the preview before downloading.
-
-</details>
+The [cloud filter](lib/view-results.ts) applies to the whole scene. Check the preview for clouds over your field.
 
 ## How Nadir finds imagery
 
@@ -64,17 +56,21 @@ Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not 
 
   **Harmonized imagery.** Background on the HLS scenes that Nadir retrieves from the catalog. NASA produces the harmonized reflectance.
 
-### Data and software
+### Data
+
+- Element 84. [Earth Search](https://earth-search.aws.element84.com/v1). *Earth Search*, STAC API v1.
+
+  Provides Sentinel-2 scene footprints and metadata.
+
+- Microsoft. [Planetary Computer data catalog](https://planetarycomputer.microsoft.com/catalog). *Microsoft Planetary Computer*.
+
+  Supplies [catalog records](lib/catalog.ts) for Landsat, Sentinel-1 RTC, HLS, NAIP and Copernicus DEM.
+
+### Software
 
 - ESA OpenSR. [SEN2SR](https://github.com/ESAOpenSR/SEN2SR). *GitHub*, SEN2SRLite model.
 
-  **Image processing.** Nadir uses this model for selected Sentinel-2 areas, subject to the [export limits](lib/upscale.ts).
-- Element 84. [Earth Search](https://earth-search.aws.element84.com/v1). *Earth Search*, STAC API v1.
-
-  **Sentinel-2.** Nadir searches scene footprints and metadata through this catalog.
-- Microsoft. [Planetary Computer data catalog](https://planetarycomputer.microsoft.com/catalog). *Microsoft Planetary Computer*.
-
-  **Additional imagery.** Nadir’s [catalog search](lib/catalog.ts) uses this service for Landsat, Sentinel-1 RTC, HLS, NAIP and Copernicus DEM.
+  Runs selected Sentinel-2 [upscaling](lib/upscale.ts).
 
 ## How to cite
 
