@@ -1,4 +1,17 @@
+import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
+
+function appCommit(): string {
+  const fromEnv = [process.env.GITHUB_SHA, process.env.NADIR_APP_COMMIT].find(
+    (value) => value && /^[0-9a-f]{7,40}$/i.test(value),
+  );
+  if (fromEnv) return fromEnv.slice(0, 7).toLowerCase();
+  try {
+    return execSync("git rev-parse --short=7 HEAD", { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
 
 /** Keep the publish from copying unused ONNX builds. The CPU runtime stays included for 4× upscale. */
 const heavyNativeExcludes = [
@@ -10,6 +23,9 @@ const heavyNativeExcludes = [
 ];
 
 const nextConfig: NextConfig = {
+  env: {
+    NEXT_PUBLIC_NADIR_COMMIT: appCommit(),
+  },
   serverExternalPackages: ["onnxruntime-node", "h5wasm", "undici"],
   outputFileTracingExcludes: {
     "*": heavyNativeExcludes,

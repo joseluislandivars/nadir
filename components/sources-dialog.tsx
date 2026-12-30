@@ -3,6 +3,9 @@
 import { useT } from "@/components/locale";
 import { CATALOGS, LIMITATIONS, type Catalog, type CatalogRole } from "@/lib/catalog";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { version } from "@/package.json";
+
+const commit = process.env.NEXT_PUBLIC_NADIR_COMMIT ?? "";
 
 const GROUPS: { role: CatalogRole; title: string }[] = [
   { role: "search", title: "Searched" },
@@ -59,6 +62,7 @@ export function SourcesDialog({ open, onOpenChange }: { open: boolean; onOpenCha
             {t("How to cite: Jose L. Landivar Scott. Nadir. 2026.")}
           </p>
           <p className="mt-2 text-xs leading-5 text-muted">{t("Released under the MIT License.")}</p>
+          <p className="mt-2 text-xs leading-5 text-muted">{commit ? `v${version} · ${commit}` : `v${version}`}</p>
         </div>
       </DialogContent>
     </Dialog>
