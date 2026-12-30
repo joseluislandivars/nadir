@@ -72,6 +72,8 @@ Developed by **Jose L. Landivar Scott**. Nadir is a personal project and is not 
 
   Runs selected Sentinel-2 [upscaling](lib/upscale.ts).
 
+For the optional weather reader check, set `ERA5_NETCDF` to a local hourly ERA5 NetCDF file with at least two consecutive hours and `t2m`, `d2m`, `u10`, `v10`, `ssrd` and `tp`. Run `npm test`. The file stays local.
+
 ## How to cite
 
 Jose L. Landivar Scott (2026). *Nadir* ([v1.0.0](https://github.com/joseluislandivars/nadir/releases/tag/v1.0.0)).

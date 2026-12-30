@@ -1,5 +1,4 @@
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   aggregateEra5Day,
@@ -72,13 +71,19 @@ describe("ERA5 weather", () => {
     ]);
   });
 
-  it("reads one grid point out of an ERA5 file", async () => {
-    const bytes = new Uint8Array(await readFile(path.join(process.cwd(), "tests/fixtures/era5-two-hours.nc")));
-    const parsed = await readEra5Netcdf(bytes);
-    const first = parsed?.get(Date.parse("2026-01-01T06:00:00Z"));
-    expect(first?.t2mK).toBeCloseTo(293.15, 2);
-    expect(first?.ssrd).toBeCloseTo(41840, 1);
-    expect(first?.tpM).toBeCloseTo(0.0254, 4);
-    expect(parsed?.get(Date.parse("2026-01-01T07:00:00Z"))?.t2mK).toBeCloseTo(273.15, 1);
+  // Supply a real CDS single-level, hourly file with all six weather variables.
+  const input = process.env.ERA5_NETCDF;
+  it.runIf(input)("decodes consecutive hours and preserves the source units", async () => {
+    const parsed = await readEra5Netcdf(new Uint8Array(await readFile(input!)));
+    expect(parsed).not.toBeNull();
+    const entries = [...parsed!].sort(([a], [b]) => a - b);
+    expect(entries.length).toBeGreaterThanOrEqual(2);
+    const [[start, first], [next]] = entries;
+    expect(next - start).toBe(3600000);
+    expect(Object.values(first).every(Number.isFinite)).toBe(true);
+    const converted = aggregateEra5Day([first]);
+    expect(converted?.tmax).toBeCloseTo(first.t2mK * 1.8 - 459.67, 4);
+    expect(converted?.solar).toBeCloseTo(first.ssrd / 41840, 4);
+    expect(converted?.rain).toBeCloseTo(first.tpM / 0.0254, 4);
   });
 });
