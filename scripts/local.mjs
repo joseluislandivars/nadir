@@ -49,9 +49,22 @@ async function start() {
   const port = await localPort();
   const url = "http://127.0.0.1:" + port;
   const server = spawn(process.execPath, [next, "start", "-H", "127.0.0.1", "-p", String(port)], { stdio: "inherit" });
-  const stop = () => server.kill();
-  process.once("SIGTERM", stop);
-  process.once("SIGINT", stop);
+  const stop = () => {
+    if (server.exitCode === null && server.signalCode == null) server.kill("SIGTERM");
+  };
+  const halt = () => {
+    stop();
+    const force = setTimeout(() => {
+      if (server.exitCode === null && server.signalCode == null) server.kill("SIGKILL");
+      process.exit(0);
+    }, 2000);
+    force.unref();
+    if (server.exitCode !== null || server.signalCode) process.exit(0);
+    else server.once("exit", () => process.exit(0));
+  };
+  process.once("SIGHUP", halt);
+  process.once("SIGTERM", halt);
+  process.once("SIGINT", halt);
   for (let i = 0; i < 120 && server.exitCode === null && !server.signalCode; i++) {
     await delay(500);
     const response = await fetch(url, { signal: AbortSignal.timeout(4000) }).catch(() => null);

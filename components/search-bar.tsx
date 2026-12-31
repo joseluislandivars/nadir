@@ -8,10 +8,12 @@ import type { PlaceSuggestion } from "@/lib/types";
 
 export function SearchBar({
   inputRef,
+  disabled = false,
   onPlace,
   onCoordinate,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
+  disabled?: boolean;
   onPlace: (place: PlaceSuggestion) => void;
   onCoordinate: (lat: number, lng: number) => void;
 }) {
@@ -30,6 +32,7 @@ export function SearchBar({
   const shownMessage = interpreted.type === "invalid-coordinates" ? interpreted.message : message;
 
   useEffect(() => {
+    if (disabled) return;
     if (chosenQuery.current === query) return;
     if (interpreted.type !== "text" || query.trim().length < 2) return;
     const controller = new AbortController();
@@ -62,7 +65,7 @@ export function SearchBar({
       window.clearTimeout(handle);
       controller.abort();
     };
-  }, [query, interpreted.type]);
+  }, [query, interpreted.type, disabled]);
 
   function choosePlace(place: PlaceSuggestion) {
     chosenQuery.current = place.label;
@@ -75,6 +78,7 @@ export function SearchBar({
   }
 
   function submit() {
+    if (disabled) return;
     const interpreted = interpretQuery(query);
     if (interpreted.type === "coordinates") {
       setOpen(false);
@@ -98,6 +102,7 @@ export function SearchBar({
         <input
           ref={inputRef}
           value={query}
+          disabled={disabled}
           role="combobox"
           aria-expanded={listOpen}
           aria-controls={listId}
@@ -140,7 +145,7 @@ export function SearchBar({
             }
           }}
         />
-        {busy ? <span role="status" className="sr-only">{t("Searching")}</span> : null}
+        {disabled && busy ? <span role="status">{t("Stopped")}</span> : busy ? <span role="status" className="sr-only">{t("Searching")}</span> : null}
         <LanguageToggle />
       </div>
       {listOpen ? (

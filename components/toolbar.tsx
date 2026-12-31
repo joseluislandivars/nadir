@@ -38,6 +38,7 @@ export function Toolbar({
   onDistanceUnit,
   onAreaUnit,
   onFile,
+  localActionsDisabled = false,
   onCoordinates,
   onFavorites,
   onShare,
@@ -58,6 +59,7 @@ export function Toolbar({
   onDistanceUnit: (unit: DistanceUnit) => void;
   onAreaUnit: (unit: AreaUnit) => void;
   onFile: (file: File) => void;
+  localActionsDisabled?: boolean;
   onCoordinates: (lat: number, lng: number) => void;
   onFavorites: () => void;
   onShare: () => void;
@@ -78,8 +80,8 @@ export function Toolbar({
         <Tool label={t("Measure")} pressed={measureOpen} onClick={onToggleMeasure}>
           <Ruler className="h-4 w-4" />
         </Tool>
-        <UploadButton onFile={onFile} />
-        <CoordinateButton onCoordinates={onCoordinates} />
+        <UploadButton onFile={onFile} disabled={localActionsDisabled} />
+        <CoordinateButton onCoordinates={onCoordinates} disabled={localActionsDisabled} />
       </Group>
       <Group>
         <Tool label={t("Favorites")} onClick={onFavorites}><Star className="h-4 w-4" /></Tool>
@@ -207,16 +209,16 @@ function BasemapButton({ basemap, onBasemap }: { basemap: BasemapId; onBasemap: 
   );
 }
 
-function UploadButton({ onFile }: { onFile: (file: File) => void }) {
+function UploadButton({ onFile, disabled = false }: { onFile: (file: File) => void; disabled?: boolean }) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => { if (!disabled) setOpen(next); }}>
       <Tooltip label={t("Upload an area")}>
         <PopoverTrigger asChild>
-          <button type="button" aria-label={t("Upload an area")} className="grid h-10 w-10 place-items-center hover:bg-black/5">
+          <button type="button" aria-label={t("Upload an area")} disabled={disabled} className="grid h-10 w-10 place-items-center hover:bg-black/5 disabled:opacity-40">
             <FileUp className="h-4 w-4" />
           </button>
         </PopoverTrigger>
@@ -255,17 +257,17 @@ function UploadButton({ onFile }: { onFile: (file: File) => void }) {
   );
 }
 
-function CoordinateButton({ onCoordinates }: { onCoordinates: (lat: number, lng: number) => void }) {
+function CoordinateButton({ onCoordinates, disabled = false }: { onCoordinates: (lat: number, lng: number) => void; disabled?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(next) => { if (!disabled) setOpen(next); }}>
       <Tooltip label={t("Enter coordinates")}>
         <PopoverTrigger asChild>
-          <button type="button" aria-label={t("Enter coordinates")} className="grid h-10 w-10 place-items-center hover:bg-black/5">
+          <button type="button" aria-label={t("Enter coordinates")} disabled={disabled} className="grid h-10 w-10 place-items-center hover:bg-black/5 disabled:opacity-40">
             <Crosshair className="h-4 w-4" />
           </button>
         </PopoverTrigger>
