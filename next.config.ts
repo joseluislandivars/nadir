@@ -2,15 +2,11 @@ import { execSync } from "node:child_process";
 import type { NextConfig } from "next";
 
 function appCommit(): string {
-  const fromEnv = [process.env.GITHUB_SHA, process.env.NADIR_APP_COMMIT].find(
-    (value) => value && /^[0-9a-f]{7,40}$/i.test(value),
-  );
-  if (fromEnv) return fromEnv.slice(0, 7).toLowerCase();
-  try {
-    return execSync("git rev-parse --short=7 HEAD", { encoding: "utf8" }).trim();
-  } catch {
-    return "";
+  const commit = execSync("node scripts/resolve-app-commit.mjs", { encoding: "utf8" }).trim();
+  if (!/^[0-9a-f]{7}$/.test(commit)) {
+    throw new Error("Could not resolve the short commit for this build.");
   }
+  return commit;
 }
 
 /** Keep the publish from copying unused ONNX builds. The CPU runtime stays included for 4× upscale. */
