@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { useEffect, useSyncExternalStore } from "react";
 import { useT } from "@/components/locale";
 
@@ -92,27 +92,19 @@ export function LocalServerStatus() {
   }, []);
 
   if (!show) return null;
-
+  const title = t(TITLE);
+  const body = t(BODY);
+  const reload = t(RELOAD);
   return (
-    <div
-      role="alert"
-      aria-live="assertive"
-      className="fixed inset-x-0 top-0 z-[400] border-b border-[#f0c7c2] bg-[#fff4f2] px-4 py-3 text-[#9f2d20] shadow-sm"
-    >
-      <div className="mx-auto flex max-w-5xl items-start gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold leading-5">{t(TITLE)}</p>
-          <p className="mt-1 text-sm leading-5">{t(BODY)}</p>
-          <button
-            type="button"
-            className="mt-2 inline-flex h-8 items-center rounded-full bg-[#9f2d20] px-3 text-sm font-medium text-white"
-            onClick={() => location.reload()}
-          >
-            {t(RELOAD)}
-          </button>
-        </div>
+    <div className="local-server-banner" role="alert">
+      <CircleAlert size={18} aria-hidden />
+      <div className="local-server-banner-copy">
+        <strong>{title}</strong>
+        <p>{body}</p>
       </div>
+      <button type="button" onClick={() => location.reload()}>
+        {reload}
+      </button>
     </div>
   );
 }
