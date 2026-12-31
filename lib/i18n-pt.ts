@@ -51,7 +51,7 @@ export const PT: Record<string, string> = {
   "Searching catalogs…": "Buscando catálogos…",
   Stopped: "Parado",
   "Nadir stopped running": "O Nadir parou de executar",
-  "The terminal window that runs Nadir was closed, so this page can no longer process files. Open the Nadir folder and run `bash start.sh` (macOS) or `Start.cmd` (Windows), then reload this page.": "A janela do terminal que executa o Nadir foi fechada, então esta página não pode mais processar arquivos. Abra a pasta do Nadir e execute `bash start.sh` (macOS) ou `Start.cmd` (Windows), depois recarregue esta página.",
+  "The terminal window that runs Nadir was closed, so this page can no longer process files. Open the Nadir folder and run bash start.sh (macOS) or Start.cmd (Windows), then reload this page.": "A janela do terminal que executa o Nadir foi fechada, então esta página não pode mais processar arquivos. Abra a pasta do Nadir e execute `bash start.sh` (macOS) ou `Start.cmd` (Windows), depois recarregue esta página.",
   "Reload page": "Recarregar página",
   "Zoom in to search this view": "Aproxime para buscar nesta vista",
   "Search this area": "Buscar nesta área",
