@@ -14,6 +14,7 @@ import { Tooltip, TooltipProvider } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useDocumentLanguage, useFill, useLocale, useT } from "@/components/locale";
+import { getLocalServerStopped, isLocalRuntime, useLocalServerStopped } from "@/components/local-server-status";
 import { shownAcquired } from "@/lib/i18n";
 import { NDVI_ENABLED, supportsNdvi } from "@/lib/ndvi";
 import { isCountNote, pageContinues, sourceCountNote } from "@/lib/search-page";
@@ -92,6 +93,8 @@ export function DiscoverApp() {
   const t = useT();
   const fill = useFill();
   const locale = useLocale();
+  const serverStopped = useLocalServerStopped();
+  const interruptedSearch = useRef(false);
   useDocumentLanguage();
   const tryCity = useTryCity();
   const [startup] = useState(readStartup);
@@ -397,6 +400,7 @@ export function DiscoverApp() {
     merge = false,
     camera?: { lng: number; lat: number; zoom: number },
   ) {
+    if (getLocalServerStopped()) return;
     const id = ++requestId.current;
     searchAbort.current?.abort();
     moreAbort.current?.abort();
@@ -453,11 +457,21 @@ export function DiscoverApp() {
     } catch (caught) {
       if (controller.signal.aborted || id !== requestId.current) return;
       cloudSearch.current = false;
+      if (isLocalRuntime() && isNetworkFailure(caught)) {
+        interruptedSearch.current = true;
+        return;
+      }
       setStatus("error");
       setResults([]);
       setError(caught instanceof Error ? caught.message : "The imagery search failed.");
     }
   }
+
+  useEffect(() => {
+    if (serverStopped || !interruptedSearch.current) return;
+    interruptedSearch.current = false;
+    setStatus((current) => (current === "loading" ? (results.length > 0 ? "ready" : "idle") : current));
+  }, [serverStopped, results.length]);
 
   async function revealItem(id: string, current: ImageryResult[]) {
     const dates = filtersRef.current.dates;
@@ -499,6 +513,7 @@ export function DiscoverApp() {
   }
 
   function applyArea(next: AreaGeometry, label: string | null, note: string | null, kind: SearchMatch = "area", field = false) {
+    if (getLocalServerStopped()) return;
     const km2 = areaKm2(next);
     const searchKind = kind === "area" && km2 > 0 && km2 < 0.01 ? "polygon" : kind;
     mapRef.current?.hideLocation();
@@ -513,6 +528,7 @@ export function DiscoverApp() {
   }
 
   function choosePlace(place: PlaceSuggestion) {
+    if (getLocalServerStopped()) return;
     mapRef.current?.hideLocation();
     rememberSearchKind("area", null);
     setFieldBoundary(false);
@@ -556,10 +572,12 @@ export function DiscoverApp() {
   }
 
   function chooseCoordinate(lat: number, lng: number) {
+    if (getLocalServerStopped()) return;
     searchPoint(lat, lng);
   }
 
   async function chooseFile(file: File) {
+    if (getLocalServerStopped()) return;
     try {
       const parsed = await parseAreaFile(file);
       applyArea(parsed.geometry, parsed.name ?? file.name, parsed.warning, "polygon", true);
@@ -655,6 +673,7 @@ export function DiscoverApp() {
   }
 
   async function showMore(sourceId: string) {
+    if (getLocalServerStopped()) return;
     const current = sources.find((source) => source.id === sourceId);
     const area = geometryRef.current;
     if (!current?.more || !area || loadingMore) return;
@@ -714,6 +733,7 @@ export function DiscoverApp() {
   }
 
   async function startUpscale(result: ImageryResult) {
+    if (getLocalServerStopped()) return;
     if (aoiExceedsUpscale(geometryRef.current ? geometryBBox(geometryRef.current) : null, result.resolutionMeters, upscaleMaxEdge(result.sourceId))) {
       setUpscaleNote({ id: result.id, text: "Area too large for 4×. Draw a smaller area." });
       return;
@@ -761,7 +781,7 @@ export function DiscoverApp() {
   }
 
   async function downloadWeather(point: { lat: number; lon: number }) {
-    if (weatherBusy) return;
+    if (weatherBusy || getLocalServerStopped()) return;
     setWeatherBusy(true);
     try {
       const response = await fetch(`/api/weather?lat=${encodeURIComponent(String(point.lat))}&lon=${encodeURIComponent(String(point.lon))}`);
@@ -792,6 +812,7 @@ export function DiscoverApp() {
   }
 
   function searchView() {
+    if (getLocalServerStopped()) return;
     const bounds = mapRef.current?.getView().bounds ?? view.bounds;
     try {
       const geometry = bboxPolygon(bounds);
@@ -814,11 +835,13 @@ export function DiscoverApp() {
   }
 
   function rerun(patch: Partial<Filters>) {
+    if (getLocalServerStopped()) return;
     updateFilters(patch);
     if (geometry) void runSearch(geometry, selectedId);
   }
 
   function commitDates(next: { from: string; to: string }) {
+    if (getLocalServerStopped()) return;
     const assessed = assessDateRange(next.from, next.to);
     if (!assessed.complete) return;
     updateFilters({ dates: next });
@@ -831,6 +854,7 @@ export function DiscoverApp() {
   }
 
   function adjustCloud(value: number, immediate: boolean) {
+    if (getLocalServerStopped()) return;
     updateFilters({ cloud: value });
     if (immediate && geometryRef.current) syncAddress(geometryRef.current, selectedIdRef.current);
     if (cloudTimer.current != null) window.clearTimeout(cloudTimer.current);
@@ -1163,7 +1187,7 @@ export function DiscoverApp() {
         />
         <div className="map-chrome short-screen">
           <div className="pointer-events-auto w-full">
-            <SearchBar key={searchReset} inputRef={searchRef} onPlace={choosePlace} onCoordinate={chooseCoordinate} />
+            <SearchBar key={searchReset} inputRef={searchRef} disabled={serverStopped} onPlace={choosePlace} onCoordinate={chooseCoordinate} />
           </div>
           <Toolbar
             basemap={basemap}
@@ -1193,6 +1217,7 @@ export function DiscoverApp() {
             onDistanceUnit={setDistanceUnit}
             onAreaUnit={setAreaUnit}
             onFile={(file) => void chooseFile(file)}
+            localActionsDisabled={serverStopped}
             onCoordinates={chooseCoordinate}
             onFavorites={() => {
               setPanelMode("favorites");
@@ -1205,11 +1230,11 @@ export function DiscoverApp() {
             <button
               type="button"
               className="glass pointer-events-auto inline-flex h-11 items-center rounded-full px-4 text-sm font-medium leading-none disabled:opacity-60"
-              disabled={weatherBusy}
+              disabled={weatherBusy || serverStopped}
               aria-busy={weatherBusy}
               onClick={() => void downloadWeather(weatherAt)}
             >
-              {weatherBusy ? t("Preparing file…") : t("Download weather")}
+              {serverStopped && weatherBusy ? t("Stopped") : weatherBusy ? t("Preparing file…") : t("Download weather")}
             </button>
           ) : null}
           {drawnExport ? <FormatLinks feature={drawnExport} /> : null}
@@ -1221,7 +1246,8 @@ export function DiscoverApp() {
                 {tryCity ? (
                   <button
                     type="button"
-                    className="inline-flex h-11 items-center rounded-full bg-blue px-4 text-sm font-medium text-white"
+                    className="inline-flex h-11 items-center rounded-full bg-blue px-4 text-sm font-medium text-white disabled:opacity-60"
+                    disabled={serverStopped}
                     onClick={() => {
                       choosePlace({ id: tryCity.name, label: tryCity.name, detail: tryCity.name, lng: tryCity.lng, lat: tryCity.lat, bbox: null });
                     }}
@@ -1243,10 +1269,10 @@ export function DiscoverApp() {
           <button
             type="button"
             className="glass pointer-events-auto inline-flex h-11 max-w-full items-center rounded-full px-4 text-sm font-medium leading-none"
-            disabled={!drawMode && status === "loading"}
+            disabled={serverStopped || (!drawMode && status === "loading")}
             onClick={drawMode ? () => setDrawMode(false) : searchView}
           >
-            {drawMode ? t("Drag a rectangle, or click points and click the start to close. Esc cancels.") : status === "loading" ? t("Searching catalogs…") : viewTooBig ? t("Zoom in to search this view") : t("Search this area")}
+            {drawMode ? t("Drag a rectangle, or click points and click the start to close. Esc cancels.") : serverStopped && status === "loading" ? t("Stopped") : status === "loading" ? t("Searching catalogs…") : viewTooBig ? t("Zoom in to search this view") : t("Search this area")}
           </button>
           {geometry ? (
             <div className="area-pill glass pointer-events-auto">
@@ -1410,6 +1436,12 @@ export function DiscoverApp() {
       </main>
     </TooltipProvider>
   );
+}
+
+function isNetworkFailure(caught: unknown): boolean {
+  if (caught instanceof DOMException && (caught.name === "AbortError" || caught.name === "TimeoutError")) return true;
+  if (caught instanceof TypeError) return true;
+  return caught instanceof Error && /failed to fetch|networkerror|load failed/i.test(caught.message);
 }
 
 function isTinyArea(geometry: AreaGeometry): boolean {

@@ -23,6 +23,7 @@ import { visibleSourceMessage } from "@/lib/search-page";
 import { visibleScenes, withinCloudLimit } from "@/lib/view-results";
 import type { AccessFilter, AreaGeometry, Favorite, ImageryResult, ResultSort, SourceStatus } from "@/lib/types";
 import { useFill, useLocale, useT } from "@/components/locale";
+import { useLocalServerStopped } from "@/components/local-server-status";
 import { shownAcquired, shownCloudLabel, shownCloudPair, shownSceneLine, translate, type Locale } from "@/lib/i18n";
 import { Slider } from "@/components/ui/slider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -122,6 +123,7 @@ export function ResultsPanel({
 }) {
   const t = useT();
   const fill = useFill();
+  const serverStopped = useLocalServerStopped();
   const handoffs = buildCommercialCards({ center, zoom, geometry, from: dates.from, to: dates.to });
   const selectedCandidate =
     results.find((result) => result.id === selectedId) ??
@@ -152,6 +154,7 @@ export function ResultsPanel({
   }
   useEffect(() => cancelPendingDates, [dates]);
   function editDates(next: typeof dates) {
+    if (serverStopped) return;
     cancelPendingDates();
     setDraft({ base: dates, value: next });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(next.from) || !/^\d{4}-\d{2}-\d{2}$/.test(next.to)) return;
@@ -224,17 +227,17 @@ export function ResultsPanel({
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               {DATE_PRESETS.map((preset) => (
-                <Preset key={preset.label} label={t(preset.label)} pressed={activeDatePreset(dates) === preset.label} onClick={() => applyPreset(presetRange(preset))} />
+                <Preset key={preset.label} label={t(preset.label)} pressed={activeDatePreset(dates) === preset.label} onClick={() => { if (!serverStopped) applyPreset(presetRange(preset)); }} />
               ))}
             </div>
             <div className="mt-1.5 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-1.5">
               <label className="min-w-0 text-xs text-muted">
                 {t("From")}
-                <input type="date" value={draftDates.from} max={draftDates.to} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, from: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink" />
+                <input type="date" value={draftDates.from} max={draftDates.to} disabled={serverStopped} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, from: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink disabled:opacity-60" />
               </label>
               <label className="min-w-0 text-xs text-muted">
                 {t("To")}
-                <input type="date" value={draftDates.to} min={draftDates.from} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, to: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink" />
+                <input type="date" value={draftDates.to} min={draftDates.from} disabled={serverStopped} onChange={(event) => { if (event.target.value) editDates({ ...draftDates, to: event.target.value }); }} className="mt-0.5 h-10 w-full min-w-0 max-w-full rounded-lg border border-black/10 bg-white px-1.5 text-base md:text-[15px] text-ink disabled:opacity-60" />
               </label>
             </div>
             <label className={cn("mt-2 block text-xs tabular-nums text-muted", cloudOff && "pointer-events-none opacity-40")}>
@@ -245,7 +248,7 @@ export function ResultsPanel({
                 min={0}
                 max={100}
                 step={5}
-                disabled={cloudOff}
+                disabled={cloudOff || serverStopped}
                 onValueChange={(value) => onCloud(value[0] ?? cloud, false)}
                 onValueCommit={(value) => onCloud(value[0] ?? cloud, true)}
                 className="mt-1"
@@ -279,7 +282,7 @@ export function ResultsPanel({
                 </button>
               </div>
               <div className="grid">
-                <SelectAll enabledSources={enabledSources} onSetAllSources={onSetAllSources} />
+                <SelectAll enabledSources={enabledSources} disabled={serverStopped} onSetAllSources={onSetAllSources} />
                 {CATALOGS.filter((catalog) => catalog.searchable).map((catalog) => {
                   const statusRow = sources.find((source) => source.id === catalog.id);
                   const count = scenes.filter((result) => result.sourceId === catalog.id).length;
@@ -306,7 +309,8 @@ export function ResultsPanel({
                         role="checkbox"
                         aria-checked={enabled}
                         aria-label={fill("Search {name}", { name: catalog.label })}
-                        className="grid h-8 w-8 shrink-0 place-items-center"
+                        className="grid h-8 w-8 shrink-0 place-items-center disabled:opacity-40"
+                        disabled={serverStopped}
                         onClick={() => onToggleSource(catalog.id)}
                       >
                         <span className={cn("grid h-4 w-4 place-items-center rounded border text-[10px] leading-none", enabled ? "border-blue bg-blue text-white" : "border-black/20")}>{enabled ? "✓" : ""}</span>
@@ -329,12 +333,12 @@ export function ResultsPanel({
                     <button
                       type="button"
                       className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-blue disabled:opacity-60"
-                      disabled={loadingMore === source.id}
+                      disabled={serverStopped || loadingMore === source.id}
                       aria-busy={loadingMore === source.id}
                       onClick={() => onShowMore(source.id)}
                     >
-                      {loadingMore === source.id ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/15 border-t-black/70" aria-hidden="true" /> : null}
-                      {t("Show 12 more")}
+                      {loadingMore === source.id && !serverStopped ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/15 border-t-black/70" aria-hidden="true" /> : null}
+                      {serverStopped && loadingMore === source.id ? t("Stopped") : t("Show 12 more")}
                     </button>
                   ) : null}
                 </div>
@@ -344,10 +348,14 @@ export function ResultsPanel({
               {status === "loading" ? (
                 <>
                   <div role="status" className="text-xs text-muted">
-                    <span className="task-progress">{t("Searching catalogs…")}</span>
-                    <progress className="mt-1 block h-1.5 w-full accent-blue" aria-label={t("Searching catalogs…")} />
+                    {serverStopped ? t("Stopped") : (
+                      <>
+                        <span className="task-progress">{t("Searching catalogs…")}</span>
+                        <progress className="mt-1 block h-1.5 w-full accent-blue" aria-label={t("Searching catalogs…")} />
+                      </>
+                    )}
                   </div>
-                  <Skeleton />
+                  {serverStopped ? null : <Skeleton />}
                 </>
               ) : null}
               {status === "error" && error ? <p className="rounded-xl bg-[#fff4f2] px-3 py-2 text-sm text-[#9f2d20]">{t(error)}</p> : null}
@@ -359,7 +367,7 @@ export function ResultsPanel({
               {scenes.some((result) => checked.has(result.id)) ? (
                 <button
                   type="button"
-                  disabled={downloading}
+                  disabled={downloading || serverStopped}
                   aria-busy={downloading}
                   className="mb-1.5 inline-flex h-8 w-full items-center justify-center gap-2 rounded-full bg-blue px-3 text-sm font-medium text-white disabled:opacity-60"
                   onClick={() => {
@@ -379,8 +387,8 @@ export function ResultsPanel({
                       .finally(() => setDownloading(false));
                   }}
                 >
-                  {downloading ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> : null}
-                  {downloading ? t("Preparing download…") : fill(showsAreaDownload(fieldBoundary) && geometry ? "Download selected areas ({n})" : "Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
+                  {downloading && !serverStopped ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" /> : null}
+                  {serverStopped && downloading ? t("Stopped") : downloading ? t("Preparing download…") : fill(showsAreaDownload(fieldBoundary) && geometry ? "Download selected areas ({n})" : "Download selected ({n})", { n: scenes.filter((result) => checked.has(result.id)).length })}
                 </button>
               ) : null}
               {downloadNote ? <p className="mb-1.5 text-center text-xs text-[#9f2d20]">{t(downloadNote)}</p> : null}
@@ -621,6 +629,7 @@ function Detail({
 }) {
   const t = useT();
   const locale = useLocale();
+  const serverStopped = useLocalServerStopped();
   const download = result.assets.find((asset) => asset.role === "full" && (asset.downloadPath || asset.href));
   const fullHref = download?.downloadPath ?? download?.href ?? null;
   const upscale = UPSCALE_SOURCE_IDS.has(result.sourceId) ? upscaleModelFor(result.sourceId) : null;
@@ -683,10 +692,10 @@ function Detail({
           <div className="grid gap-1">
             <button
               type="button"
-              disabled={upscaling}
+              disabled={upscaling || serverStopped}
               aria-busy={upscaling}
               onClick={() => {
-                if (upscaling) return;
+                if (upscaling || serverStopped) return;
                 onUpscale();
               }}
               className="inline-flex h-11 items-center justify-center rounded-full border border-black/10 text-sm font-medium disabled:opacity-50"
@@ -695,8 +704,8 @@ function Detail({
             </button>
             {upscaling ? (
               <p className="inline-flex items-center justify-center gap-2 text-xs text-muted">
-                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/15 border-t-black/70" aria-hidden="true" />
-                {t("Creating 4× file…")}
+                {serverStopped ? null : <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/15 border-t-black/70" aria-hidden="true" />}
+                {serverStopped ? t("Stopped") : t("Creating 4× file…")}
               </p>
             ) : upscaleNote ? (
               <p className="text-center text-xs text-muted">{t(upscaleNote)}</p>
@@ -811,7 +820,7 @@ function Preset({ label, pressed, onClick }: { label: string; pressed: boolean; 
   );
 }
 
-function SelectAll({ enabledSources, onSetAllSources }: { enabledSources: string[]; onSetAllSources: (enabled: boolean) => void }) {
+function SelectAll({ enabledSources, disabled = false, onSetAllSources }: { enabledSources: string[]; disabled?: boolean; onSetAllSources: (enabled: boolean) => void }) {
   const t = useT();
   const state = sourceSelection(enabledSources, SEARCHABLE_IDS);
   const checked = state === "all";
@@ -824,7 +833,8 @@ function SelectAll({ enabledSources, onSetAllSources }: { enabledSources: string
         role="checkbox"
         aria-checked={state === "some" ? "mixed" : checked}
         aria-label={t("Select all")}
-        className="grid h-8 w-8 shrink-0 place-items-center"
+        disabled={disabled}
+        className="grid h-8 w-8 shrink-0 place-items-center disabled:opacity-40"
         onClick={() => onSetAllSources(!checked)}
       >
         <span className={cn("grid h-4 w-4 place-items-center rounded border text-[10px] leading-none", state === "none" ? "border-black/20" : "border-blue bg-blue text-white")}>{checked ? "✓" : state === "some" ? "–" : ""}</span>
